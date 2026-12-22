@@ -16,6 +16,7 @@ import {
   User,
   History,
   Check,
+  Loader2,
 } from "lucide-react";
 
 import api from "@/lib/api";
@@ -24,6 +25,7 @@ export const Route = createFileRoute("/measurements")({ component: MeasurementsD
 
 type Alteration = { date: string; note: string };
 type GarmentSet = {
+  bookingId?: string;
   garment: string;
   updated: string;
   values: Record<string, string>;
@@ -53,32 +55,31 @@ const statusTint: Record<CustomerRec["status"], string> = {
 function MeasurementsDirectory() {
   const [q, setQ] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-
-  // Load orders dynamically
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-
-  // Load saved measurement notes dynamically
+  const [error, setError] = useState("");
   const [savedNotes, setSavedNotes] = useState<Record<string, string>>({});
 
   useEffect(() => {
     const fetchOrders = async () => {
       try {
-        const res = await api.get('/bookings/tailor');
+        setError("");
+        const res = await api.get("/bookings/tailor");
         const data = res.data || [];
         setOrders(data);
-        
-        // Extract savedNotes from notes field across orders
+
         const notesMap: Record<string, string> = {};
         data.forEach((o: any) => {
           if (o.notes) {
-            const custName = o.customer?.name || "Customer";
-            notesMap[`${custName}_${o.garment || o.dressType}`] = o.notes;
+            const custKey = o.customer?._id || o.customer?.name || "Customer";
+            const garment = o.dressType || "Custom Order";
+            notesMap[`${custKey}_${garment}`] = o.notes;
           }
         });
         setSavedNotes(notesMap);
-      } catch (err) {
+      } catch (err: any) {
         console.error("Failed to fetch measurements", err);
+        setError(err?.response?.data?.message || "Failed to load measurement records.");
       } finally {
         setLoading(false);
       }
@@ -86,68 +87,85 @@ function MeasurementsDirectory() {
     fetchOrders();
   }, []);
 
-  const saveNote = async (customerId: string, garment: string, text: string) => {
-    const newNotes = { ...savedNotes, [`${customerId}_${garment}`]: text };
-    setSavedNotes(newNotes);
-    // In a real implementation, we would send this to the specific booking endpoint
-    // await api.put(`/bookings/${bookingId}/notes`, { notes: text });
+  const saveNote = async (customerId: string, garment: string, text: string, bookingId?: string) => {
+    const key = `${customerId}_${garment}`;
+    setSavedNotes((prev) => ({ ...prev, [key]: text }));
+    if (bookingId) {
+      await api.put(`/bookings/${bookingId}/notes`, { notes: text });
+      setOrders((prev) => prev.map((o) => (o._id === bookingId ? { ...o, notes: text } : o)));
+    }
   };
 
   const customers = useMemo(() => {
     const customerMap = new Map<string, any>();
-    
-    // We process orders from oldest to newest so that the latest measurements overwrite the older ones
-    // Orders in our localStorage are typically newest first, so we reverse them for processing
     const sortedOrders = [...orders].reverse();
 
     sortedOrders.forEach((o) => {
       const custName = o.customer?.name || "Customer";
-      
-      if (!customerMap.has(custName)) {
+      const custId = o.customer?._id || custName;
+      const orderDateStr = o.date
+        ? new Date(o.date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
+        : o.createdAt
+          ? new Date(o.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
+          : "Recently";
+
+      if (!customerMap.has(custId)) {
         const words = custName.trim().split(" ");
         const initials =
           words.length > 1
             ? (words[0][0] + words[1][0]).toUpperCase()
             : custName.slice(0, 2).toUpperCase();
 
-        customerMap.set(custName, {
-          id: custName,
+        customerMap.set(custId, {
+          id: custId,
           name: custName,
           initials,
           orders: 0,
           garmentCounts: new Map<string, number>(),
-          lastOrderDate: o.due || o.delivery || "Recently",
+          lastOrderDate: orderDateStr,
+          lastBookingId: o._id,
           garmentsMap: new Map<string, GarmentSet>(),
         });
       }
 
-      const c = customerMap.get(custName);
+      const c = customerMap.get(custId);
       c.orders += 1;
-      c.lastOrderDate = o.due || o.delivery || c.lastOrderDate;
+      c.lastOrderDate = orderDateStr;
+      c.lastBookingId = o._id;
 
-      const garmentName = o.garment || o.dress || "Custom Order";
+      const garmentName = o.dressType || "Custom Order";
       c.garmentCounts.set(garmentName, (c.garmentCounts.get(garmentName) || 0) + 1);
 
-      if (o.measurements && Array.isArray(o.measurements) && o.measurements.length > 0) {
-        const values: Record<string, string> = {};
+      const values: Record<string, string> = {};
+      if (Array.isArray(o.measurements)) {
         o.measurements.forEach((m: any) => {
-          if (m.label && m.v) {
-            values[m.label] = m.v;
+          if (m.label && (m.v || m.value)) {
+            values[m.label] = String(m.v || m.value);
           }
         });
-
-        // Get saved notes for this customer and garment
-        const noteKey = `${o.customer}_${garmentName}`;
-        const savedNote = savedNotes[noteKey] || o.design || "";
-
-        c.garmentsMap.set(garmentName, {
-          garment: garmentName,
-          updated: o.due || "Recently",
-          values,
-          notes: savedNote,
-          alterations: [],
+      } else if (o.measurements && typeof o.measurements === "object") {
+        Object.entries(o.measurements).forEach(([k, v]) => {
+          if (v !== undefined && v !== null && String(v).trim() !== "") {
+            values[k] = String(v);
+          }
         });
       }
+
+      const noteKey = `${custId}_${garmentName}`;
+      const existingSet = c.garmentsMap.get(garmentName);
+      const mergedValues = { ...(existingSet?.values || {}), ...values };
+      const savedNote = savedNotes[noteKey] ?? o.notes ?? existingSet?.notes ?? "";
+
+      c.garmentsMap.set(garmentName, {
+        bookingId: o._id,
+        garment: garmentName,
+        updated: Object.keys(mergedValues).length > 0 ? orderDateStr : existingSet?.updated || orderDateStr,
+        values: mergedValues,
+        notes: savedNote,
+        alterations: o.changesComment
+          ? [...(existingSet?.alterations || []), { date: orderDateStr, note: o.changesComment }]
+          : existingSet?.alterations || [],
+      });
     });
 
     return Array.from(customerMap.values()).map((c) => {
@@ -172,20 +190,22 @@ function MeasurementsDirectory() {
         tint = "bg-gradient-rose text-navy";
       }
 
-      const sets = Array.from(c.garmentsMap.values());
+      const sets: GarmentSet[] = Array.from(c.garmentsMap.values());
       if (sets.length === 0) {
-        // Fallback set if no measurements are recorded yet
         sets.push({
+          bookingId: c.lastBookingId,
           garment: preferred,
           updated: "No measurements yet",
           values: {},
-          notes: savedNotes[`${c.id}_${preferred}`] || "No notes yet.",
+          notes: savedNotes[`${c.id}_${preferred}`] || "",
           alterations: [],
         });
       } else {
-        // Apply saved notes to all sets just in case
-        sets.forEach((set: any) => {
-          set.notes = savedNotes[`${c.id}_${set.garment}`] || set.notes;
+        sets.forEach((set) => {
+          const k = `${c.id}_${set.garment}`;
+          if (savedNotes[k] !== undefined) {
+            set.notes = savedNotes[k];
+          }
         });
       }
 
@@ -231,67 +251,110 @@ function MeasurementsDirectory() {
         </div>
       </Card>
 
-      <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
-        {filtered.length === 0 && (
-          <div className="col-span-full py-12 text-center text-sm text-muted-foreground bg-cream0 rounded-xl">
-            {q ? `No customers match "${q}".` : "No measurement profiles yet. Start taking orders to see them here."}
-          </div>
-        )}
-        {filtered.map((c) => (
-          <button
-            key={c.id}
-            onClick={() => setSelectedId(c.id)}
-            className="text-left"
-          >
-            <Card className="p-5 border-gold/60 shadow-luxe hover:shadow-glow hover:border-gold/40 transition group">
-              <div className="flex items-start gap-4">
-                <div className={`h-12 w-12 rounded-2xl ${c.tint} flex items-center justify-center font-display text-base shadow-luxe`}>
-                  {c.initials}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="font-display text-lg text-navy truncate">{c.name}</p>
-                    <Badge className={`rounded-full text-[10px] ${statusTint[c.status]}`}>{c.status}</Badge>
+      {loading ? (
+        <div className="py-16 flex flex-col items-center justify-center text-mocha gap-2">
+          <Loader2 className="h-6 w-6 animate-spin text-gold" />
+          <p className="text-sm">Loading measurement profiles...</p>
+        </div>
+      ) : error ? (
+        <Card className="p-6 border-rose-300 bg-rose-50 text-rose-700 text-sm">{error}</Card>
+      ) : (
+        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {filtered.length === 0 && (
+            <div className="col-span-full py-12 text-center text-sm text-muted-foreground bg-cream rounded-xl border border-gold/40">
+              {q ? `No customers match "${q}".` : "No measurement profiles yet. Start taking orders to see them here."}
+            </div>
+          )}
+          {filtered.map((c) => (
+            <button key={c.id} onClick={() => setSelectedId(c.id)} className="text-left">
+              <Card className="p-5 border-gold/60 shadow-luxe hover:shadow-glow hover:border-gold/40 transition group">
+                <div className="flex items-start gap-4">
+                  <div className={`h-12 w-12 rounded-2xl ${c.tint} flex items-center justify-center font-display text-base shadow-luxe`}>
+                    {c.initials}
                   </div>
-                  <p className="text-[11px] text-mocha mt-0.5">
-                    {c.sets.length} measurement {c.sets.length === 1 ? "set" : "sets"} · Last update {c.sets[0].updated}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground mt-1">
-                    Prefers <span className="text-navy">{c.preferred}</span> · {c.orders} orders
-                  </p>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p className="font-display text-lg text-navy truncate">{c.name}</p>
+                      <Badge className={`rounded-full text-[10px] ${statusTint[c.status]}`}>{c.status}</Badge>
+                    </div>
+                    <p className="text-[11px] text-mocha mt-0.5">
+                      {c.sets.length} measurement {c.sets.length === 1 ? "set" : "sets"} · Last update {c.sets[0].updated}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground mt-1">
+                      Prefers <span className="text-navy">{c.preferred}</span> · {c.orders} orders
+                    </p>
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-mocha opacity-60 group-hover:opacity-100 group-hover:text-navy transition" />
                 </div>
-                <ChevronRight className="h-4 w-4 text-mocha opacity-60 group-hover:opacity-100 group-hover:text-navy transition" />
-              </div>
-            </Card>
-          </button>
-        ))}
-      </div>
+              </Card>
+            </button>
+          ))}
+        </div>
+      )}
     </PageShell>
   );
 }
 
-function Detail({ customer, onBack, onSaveNote }: { customer: CustomerRec; onBack: () => void; onSaveNote: (cId: string, g: string, text: string) => void }) {
+function Detail({
+  customer,
+  onBack,
+  onSaveNote,
+}: {
+  customer: CustomerRec;
+  onBack: () => void;
+  onSaveNote: (cId: string, g: string, text: string, bookingId?: string) => Promise<void>;
+}) {
   const [activeIdx, setActiveIdx] = useState(0);
   const set = customer.sets[activeIdx] || customer.sets[0];
-  
-  const [notes, setNotes] = useState(set?.notes ?? "");
-  const [isSaved, setIsSaved] = useState(false);
 
-  // Sync notes when garment set changes
+  const [notes, setNotes] = useState(set?.notes ?? "");
+  const [saving, setSaving] = useState(false);
+  const [isSaved, setIsSaved] = useState(false);
+  const [saveError, setSaveError] = useState("");
+
   useEffect(() => {
     setNotes(set?.notes ?? "");
     setIsSaved(false);
+    setSaveError("");
   }, [set]);
 
-  const handleSave = () => {
-    onSaveNote(customer.id, set.garment, notes);
-    setIsSaved(true);
-    setTimeout(() => setIsSaved(false), 2000);
+  const handleSave = async () => {
+    setSaving(true);
+    setSaveError("");
+    try {
+      await onSaveNote(customer.id, set.garment, notes, set.bookingId);
+      setIsSaved(true);
+      setTimeout(() => setIsSaved(false), 2000);
+    } catch (err: any) {
+      setSaveError(err?.response?.data?.message || "Failed to save note.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDownloadSheet = () => {
+    const lines = [
+      `Customer: ${customer.name}`,
+      `Garment: ${set.garment}`,
+      `Updated: ${set.updated}`,
+      "",
+      "Measurements (in):",
+      ...fields.map((f) => `${f}: ${set.values[f] || "—"}`),
+      "",
+      `Notes: ${notes || "None"}`,
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${customer.name.replace(/\s+/g, "_")}_${set.garment.replace(/\s+/g, "_")}_measurements.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
     <PageShell title={customer.name} subtitle={`Measurement profile · ${customer.orders} lifetime orders`}>
-      <div>
+      <div className="print:hidden">
         <Button variant="ghost" onClick={onBack} className="rounded-full gap-2 text-mocha hover:text-navy">
           <ArrowLeft className="h-4 w-4" /> Back to customers
         </Button>
@@ -311,19 +374,18 @@ function Detail({ customer, onBack, onSaveNote }: { customer: CustomerRec; onBac
               Last order {customer.lastOrder} · Prefers {customer.preferred}
             </p>
           </div>
-          <div className="flex gap-2 flex-wrap">
-            <Button variant="outline" className="rounded-full border-gold/70 gap-2">
+          <div className="flex gap-2 flex-wrap print:hidden">
+            <Button variant="outline" onClick={handleDownloadSheet} className="rounded-full border-gold/70 gap-2">
               <Download className="h-4 w-4" /> Download sheet
             </Button>
-            <Button variant="outline" className="rounded-full border-gold/70 gap-2">
+            <Button variant="outline" onClick={() => window.print()} className="rounded-full border-gold/70 gap-2">
               <Printer className="h-4 w-4" /> Print
             </Button>
           </div>
         </div>
       </Card>
 
-      {/* Garment selector */}
-      <div className="flex gap-2 flex-wrap">
+      <div className="flex gap-2 flex-wrap print:hidden">
         {customer.sets.map((s, i) => (
           <button
             key={s.garment + i}
@@ -339,7 +401,6 @@ function Detail({ customer, onBack, onSaveNote }: { customer: CustomerRec; onBac
         ))}
       </div>
 
-      {/* Measurements */}
       <Card className="p-6 border-gold/60 shadow-luxe">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
@@ -353,7 +414,7 @@ function Detail({ customer, onBack, onSaveNote }: { customer: CustomerRec; onBac
             <div key={f} className="rounded-xl bg-gradient-soft border border-gold/40 p-3 text-center">
               <p className="text-[9px] uppercase tracking-[0.18em] text-mocha/70">{f}</p>
               <p className="text-xl font-display text-navy mt-1">
-                {set.values[f] || "—"}
+                {set.values[f] || set.values[f.toLowerCase()] || "—"}
                 <span className="text-[9px] text-mocha/60 ml-0.5">in</span>
               </p>
             </div>
@@ -362,7 +423,6 @@ function Detail({ customer, onBack, onSaveNote }: { customer: CustomerRec; onBac
       </Card>
 
       <div className="grid lg:grid-cols-2 gap-6">
-        {/* Tailor notes */}
         <Card className="p-6 border-gold/60 shadow-luxe">
           <div className="flex items-center gap-2 mb-3">
             <StickyNote className="h-4 w-4 text-navy" />
@@ -377,12 +437,26 @@ function Detail({ customer, onBack, onSaveNote }: { customer: CustomerRec; onBac
             placeholder="Add preferences, fabric choices, fitting feedback…"
             className="w-full min-h-[140px] rounded-xl bg-white/60 border border-gold/60 p-3 text-sm text-navy resize-none focus:outline-none focus:border-gold/50"
           />
-          <Button onClick={handleSave} className="mt-3 rounded-full bg-gradient-navy text-cream gap-2 min-w-[120px] transition-all">
-            {isSaved ? <><Check className="h-4 w-4 text-emerald-400" /> Saved</> : "Save notes"}
+          {saveError && <p className="text-xs text-rose-600 mt-2">{saveError}</p>}
+          <Button
+            onClick={handleSave}
+            disabled={saving}
+            className="mt-3 rounded-full bg-gradient-navy text-cream gap-2 min-w-[120px] transition-all print:hidden"
+          >
+            {saving ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" /> Saving...
+              </>
+            ) : isSaved ? (
+              <>
+                <Check className="h-4 w-4 text-emerald-400" /> Saved
+              </>
+            ) : (
+              "Save notes"
+            )}
           </Button>
         </Card>
 
-        {/* Alteration history */}
         <Card className="p-6 border-gold/60 shadow-luxe">
           <div className="flex items-center gap-2 mb-3">
             <History className="h-4 w-4 text-navy" />
@@ -407,13 +481,15 @@ function Detail({ customer, onBack, onSaveNote }: { customer: CustomerRec; onBac
         </Card>
       </div>
 
-      <Card className="p-5 border-gold/60 shadow-luxe bg-gradient-champagne flex items-center gap-3">
+      <Card className="p-5 border-gold/60 shadow-luxe bg-gradient-champagne flex items-center gap-3 print:hidden">
         <div className="h-10 w-10 rounded-xl bg-gradient-navy text-cream flex items-center justify-center">
           <User className="h-5 w-5" />
         </div>
         <div className="flex-1">
           <p className="font-display text-navy">Auto-synced with bookings</p>
-          <p className="text-xs text-mocha">When {customer.name.split(" ")[0]} books a new order, their latest measurements and preferences appear here instantly.</p>
+          <p className="text-xs text-mocha">
+            When {customer.name.split(" ")[0]} books a new order, their latest measurements and preferences appear here instantly.
+          </p>
         </div>
       </Card>
     </PageShell>

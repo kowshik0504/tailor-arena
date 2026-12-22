@@ -8,7 +8,7 @@ exports.getDashboardStats = async (req, res) => {
     const totalTailors = await TailorProfile.countDocuments({ status: "approved" });
     const totalCustomers = await User.countDocuments({ role: "customer" });
     const pendingReview = await TailorProfile.countDocuments({ status: "pending" });
-    const activeBookings = await Booking.countDocuments({ status: { $nin: ["completed", "cancelled"] } });
+    const activeBookings = await Booking.countDocuments({ status: { $nin: ["completed", "cancelled", "handed_over"] } });
 
     // Aggregate monthly revenue for the last 8 months
     const d = new Date();

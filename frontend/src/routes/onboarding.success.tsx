@@ -22,7 +22,7 @@ function Success() {
           gstin: p?.gstin || "Not provided",
           phone: p?.user?.phone || user?.phone || "Not provided",
           email: p?.user?.email || user?.email || "Not provided",
-          amount: p?.registrationFee || 1499,
+          amount: p?.registrationFee || 199,
           txId: "TX-" + Math.floor(Math.random() * 10000000)
         });
       })
@@ -35,7 +35,7 @@ function Success() {
             gstin: "Pending",
             phone: user?.phone || "",
             email: user?.email || "",
-            amount: 1499,
+            amount: 199,
             txId: "TX-" + Math.floor(Math.random() * 10000000)
          });
       });

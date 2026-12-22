@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { CalendarDays, Clock, Check, X, AlertCircle, Phone, Mail, User, Image as ImageIcon, Ruler, Scissors, Banknote, ArrowLeft, CreditCard, Printer, Loader2, PackageCheck } from "lucide-react";
-import api from "@/lib/api";
+import api, { apiUrl, assetUrl } from "@/lib/api";
 
 export const Route = createFileRoute("/order/$id")({
   component: OrderDetails,
@@ -105,7 +105,7 @@ function OrderDetails() {
   const handleRequestChanges = async () => {
     if (!changesComment.trim()) return;
     try {
-      await api.put(`/bookings/${id}/hold`);
+      await api.put(`/bookings/${id}/hold`, { changesComment });
       updateStatusLocally("hold");
     } catch (err) {
       console.error(err);
@@ -195,7 +195,8 @@ function OrderDetails() {
             variant="outline"
             className="border-gold/40 text-navy hover:bg-gold/10 rounded-xl"
             onClick={() => {
-              window.open(`http://localhost:5000/api/bookings/${id}/invoice?token=${sessionStorage.getItem('tailorarena_token')}`, '_blank');
+              const token = typeof window !== "undefined" ? sessionStorage.getItem('tailorarena_token') : "";
+              window.open(apiUrl(`/bookings/${id}/invoice?token=${encodeURIComponent(token || "")}`), '_blank');
             }}
           >
             Download Invoice PDF
@@ -325,7 +326,7 @@ function OrderDetails() {
                   {order.measurements.map((m: any, i: number) => (
                     <div key={i} className="bg-cream/30 p-3 rounded-xl border border-border">
                       <p className="text-[11px] uppercase tracking-wider text-mocha mb-1">{m.label}</p>
-                      <p className="font-medium text-navy">{m.v || "â€”"}</p>
+                      <p className="font-medium text-navy">{m.v || "—"}</p>
                     </div>
                   ))}
                 </div>
@@ -340,7 +341,7 @@ function OrderDetails() {
               {order.designImg && !order.designImg.includes("linear-gradient") ? (
                 <div className="mb-4">
                   <p className="text-xs uppercase text-mocha mb-2">Reference Upload</p>
-                  <img src={order.designImg} alt="Reference" className="rounded-xl border border-gold/40 max-h-64 object-cover" />
+                  <img src={assetUrl(order.designImg)} alt="Reference" className="rounded-xl border border-gold/40 max-h-64 object-cover" />
                 </div>
               ) : (
                 <p className="text-mocha text-sm italic mb-4">No reference images uploaded.</p>
@@ -386,7 +387,7 @@ function OrderDetails() {
                   </div>
                   <div>
                     <p className="text-[11px] uppercase tracking-wider text-emerald-600 mb-1">Advance Paid</p>
-                    <p className="font-display text-xl text-emerald-600">₹{order.baseAmountPaid || Math.min(500, order.amount)}</p>
+                    <p className="font-display text-xl text-emerald-600">₹{order.baseAmountPaid || 0}</p>
                     <p className="text-xs text-mocha">Online</p>
                   </div>
                 </div>
@@ -397,7 +398,7 @@ function OrderDetails() {
                   </div>
                   <div>
                     <p className="text-[11px] uppercase tracking-wider text-rose-600 mb-1">Remaining Balance</p>
-                    <p className="font-display text-xl text-rose-600">₹{order.amount - (order.baseAmountPaid || Math.min(500, order.amount))}</p>
+                    <p className="font-display text-xl text-rose-600">₹{Math.max(0, (order.amount || 0) - (order.baseAmountPaid || 0))}</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-3 border-t border-gold/20 pt-4">

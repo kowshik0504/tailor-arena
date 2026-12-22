@@ -58,9 +58,23 @@ exports.getTailorChats = async (req, res) => {
   }
 };
 
+const isChatParticipant = (chat, userId) => {
+  const uid = userId.toString();
+  const customerId = (chat.customer?._id || chat.customer)?.toString();
+  const tailorUserId = (chat.tailor?.user?._id || chat.tailor?.user)?.toString();
+  return uid === customerId || uid === tailorUserId;
+};
+
 exports.getOrCreateChat = async (req, res) => {
   try {
     const { tailorId } = req.body;
+    if (!tailorId) {
+      return res.status(400).json({ message: 'tailorId is required' });
+    }
+    const tailorProfile = await TailorProfile.findById(tailorId);
+    if (!tailorProfile) {
+      return res.status(404).json({ message: 'Tailor not found' });
+    }
     let chats = await Chat.find({ customer: req.user._id, tailor: tailorId });
     let chat;
     
@@ -90,6 +104,9 @@ exports.addMessage = async (req, res) => {
     
     const chat = await Chat.findById(chatId).populate('customer').populate({ path: 'tailor', populate: { path: 'user' } });
     if (!chat) return res.status(404).json({ message: 'Chat not found' });
+    if (!isChatParticipant(chat, req.user._id)) {
+      return res.status(403).json({ message: 'Not authorized to access this chat' });
+    }
 
     chat.messages.push({ from, text, image, time, isAi, system, requiresAction });
     await chat.save();
@@ -107,6 +124,9 @@ exports.updateAiStatus = async (req, res) => {
     
     const chat = await Chat.findById(chatId).populate('customer').populate({ path: 'tailor', populate: { path: 'user' } });
     if (!chat) return res.status(404).json({ message: 'Chat not found' });
+    if (!isChatParticipant(chat, req.user._id)) {
+      return res.status(403).json({ message: 'Not authorized to update this chat' });
+    }
 
     chat.aiEnabled = aiEnabled;
     await chat.save();

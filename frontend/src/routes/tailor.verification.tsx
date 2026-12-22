@@ -29,7 +29,7 @@ function TailorVerificationResubmit() {
       if (aadharDoc) formData.append("aadharDoc", aadharDoc);
       if (machinePhoto) formData.append("machinePhoto", machinePhoto);
 
-      await api.post("/tailor/resubmit-verification", formData, {
+      await api.post("/tailors/resubmit-verification", formData, {
         headers: { "Content-Type": "multipart/form-data" }
       });
       

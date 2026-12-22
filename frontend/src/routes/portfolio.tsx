@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Settings2, Plus, X, ImagePlus, Edit, Trash2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Switch } from "@/components/ui/switch";
-import api from "@/lib/api";
+import api, { assetUrl } from "@/lib/api";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/portfolio")({
@@ -113,7 +113,7 @@ function PortfolioPage() {
               </div>
               {service.image ? (
                 <div className="h-48 w-full relative overflow-hidden bg-muted">
-                  {service.image ? <img src={service.image} className="absolute inset-0 w-full h-full object-cover" /> : null}
+                  <img src={assetUrl(service.image)} alt={service.name} className="absolute inset-0 w-full h-full object-cover" />
                   <div className="h-full w-full bg-gradient-to-t from-black/60 to-transparent" />
                 </div>
               ) : (
@@ -181,7 +181,7 @@ function PortfolioPage() {
               {newService.name && (
                 <div className="flex items-center gap-4 p-3 border border-gold/20 bg-white/50 rounded-xl">
                   {newService.image ? (
-                     <img src={newService.image} className="h-16 w-16 object-cover rounded-lg shadow-sm" />
+                     <img src={assetUrl(newService.image)} alt={newService.name} className="h-16 w-16 object-cover rounded-lg shadow-sm" />
                   ) : (
                      <div className="h-16 w-16 bg-gradient-cream rounded-lg flex items-center justify-center text-navy/40"><ImagePlus className="h-5 w-5"/></div>
                   )}

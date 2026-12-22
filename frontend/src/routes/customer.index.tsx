@@ -1,47 +1,48 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PageShell } from "@/components/TopBar";
 import { useAuth } from "@/context/AuthContext";
+import api, { assetUrl } from "@/lib/api";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Sparkles, Heart, Star, MapPin, Compass, Ruler, ShoppingBag,
-  CalendarDays, ArrowUpRight, Crown, TrendingUp, Clock,
+  CalendarDays, ArrowUpRight, Crown, TrendingUp, Clock, Loader2,
+  AlertCircle, Check, RefreshCw, Scissors,
 } from "lucide-react";
 
-export const Route = createFileRoute("/customer/")({ 
-  validateSearch: (search: Record<string, unknown>) => {
-    return {
-      view: search.view as string | undefined,
-    }
-  },
-  component: CustomerDashboard 
+export const Route = createFileRoute("/customer/")({
+  validateSearch: (search: Record<string, unknown>): { view?: string } => ({
+    ...(typeof search.view === "string" && search.view ? { view: search.view } : {}),
+  }),
+  component: CustomerDashboard,
 });
 
-const tailors = [
-  { name: "Maison Aarav", city: "Mumbai · Bandra", rating: 4.9, orders: 312, tag: "Bridal · Sherwani", price: "from ₹6,500", img: "https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=800&q=80" },
-  { name: "Studio Kavya", city: "Delhi · Hauz Khas", rating: 4.8, orders: 240, tag: "Lehenga · Saree", price: "from ₹8,200", img: "https://images.unsplash.com/photo-1581338834647-b0fb40704e21?auto=format&fit=crop&w=800&q=80" },
-  { name: "Atelier Dev", city: "Bangalore · Indiranagar", rating: 4.9, orders: 198, tag: "Suits · Tuxedo", price: "from ₹5,800", img: "https://images.unsplash.com/photo-1593030103066-0093718efeb9?auto=format&fit=crop&w=800&q=80" },
-];
-
-const trending = [
-  { name: "Ivory Bridal Lehenga", price: "₹14,500", img: "https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=600&q=80" },
-  { name: "Midnight Bandhgala", price: "₹9,800", img: "https://images.unsplash.com/photo-1617137968427-85924c800a22?auto=format&fit=crop&w=600&q=80" },
-  { name: "Pastel Anarkali", price: "₹6,400", img: "https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?auto=format&fit=crop&w=600&q=80" },
-  { name: "Champagne Sherwani", price: "₹11,200", img: "https://images.unsplash.com/photo-1622445275576-721325763afe?auto=format&fit=crop&w=600&q=80" },
-];
-
-const recentOrders = [
-  { id: "TA-2061", item: "Bridal Lehenga", tailor: "Maison Aarav", status: "In Stitching", delivery: "Apr 04", tint: "bg-navy/10 text-navy" },
-  { id: "TA-2058", item: "Silk Saree Blouse", tailor: "Studio Kavya", status: "Ready for Trial", delivery: "Mar 22", tint: "bg-gradient-gold text-navy-deep" },
-  { id: "TA-2050", item: "Linen Shirt", tailor: "Atelier Dev", status: "Delivered", delivery: "Mar 10", tint: "bg-emerald-100 text-emerald-800" },
-];
+const statusMeta: Record<string, { label: string; tint: string }> = {
+  pending: { label: "Pending Approval", tint: "bg-amber-100 text-amber-800" },
+  acknowledged: { label: "Acknowledged", tint: "bg-sky-100 text-sky-800" },
+  confirmed: { label: "Confirmed", tint: "bg-emerald-100 text-emerald-800" },
+  "in-progress": { label: "In Stitching", tint: "bg-navy/10 text-navy" },
+  hold: { label: "Changes Requested", tint: "bg-orange-100 text-orange-800" },
+  delayed: { label: "Delayed", tint: "bg-amber-100 text-amber-800" },
+  completed: { label: "Ready for Pickup", tint: "bg-gradient-gold text-navy-deep" },
+  handed_over: { label: "Delivered", tint: "bg-emerald-100 text-emerald-800" },
+  cancelled: { label: "Cancelled", tint: "bg-rose-100 text-rose-700" },
+};
 
 function CustomerDashboard() {
   const { user } = useAuth();
   const { view } = Route.useSearch();
   const navigate = useNavigate();
+
+  const [tailors, setTailors] = useState<any[]>([]);
+  const [bookings, setBookings] = useState<any[]>([]);
+  const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
+  const [measurements, setMeasurements] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     if (view) {
@@ -49,10 +50,184 @@ function CustomerDashboard() {
     }
   }, [view, navigate]);
 
+  const fetchDashboard = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [tailorsRes, bookingsRes, savedRes, measurementsRes] = await Promise.allSettled([
+        api.get("/tailors/all"),
+        api.get("/bookings/customer"),
+        api.get("/auth/saved-tailors"),
+        api.get("/auth/measurements"),
+      ]);
+
+      if (tailorsRes.status === "fulfilled" && Array.isArray(tailorsRes.value.data)) {
+        setTailors(tailorsRes.value.data);
+      }
+      if (bookingsRes.status === "fulfilled" && Array.isArray(bookingsRes.value.data)) {
+        setBookings(bookingsRes.value.data);
+      }
+      if (savedRes.status === "fulfilled") {
+        const rawSaved = Array.isArray(savedRes.value.data)
+          ? savedRes.value.data
+          : savedRes.value.data?.savedTailors || [];
+        setSavedIds(new Set(rawSaved.map((t: any) => String(t._id || t.id || t))));
+      }
+      if (measurementsRes.status === "fulfilled") {
+        const rawM = Array.isArray(measurementsRes.value.data)
+          ? measurementsRes.value.data
+          : measurementsRes.value.data?.measurements || [];
+        setMeasurements(rawM);
+      }
+
+      if (
+        tailorsRes.status === "rejected" &&
+        bookingsRes.status === "rejected"
+      ) {
+        setError("Unable to load your dashboard data right now. Please try again.");
+      }
+    } catch {
+      setError("Unable to load your dashboard data right now.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!view) {
+      fetchDashboard();
+    }
+  }, [view]);
+
+  const toggleSaveTailor = async (tailorId: string) => {
+    if (!tailorId) return;
+    setSavedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(tailorId)) next.delete(tailorId);
+      else next.add(tailorId);
+      return next;
+    });
+    try {
+      await api.post(`/auth/saved-tailors/${tailorId}`);
+    } catch (err) {
+      console.error("Failed to toggle saved tailor", err);
+      setSavedIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(tailorId)) next.delete(tailorId);
+        else next.add(tailorId);
+        return next;
+      });
+    }
+  };
+
+  const handleShareMeasurements = async () => {
+    if (measurements.length === 0) {
+      navigate({ to: "/customer/measurements" });
+      return;
+    }
+    const summary = measurements
+      .map((m: any) => {
+        const label = m.label || m.garment || "Profile";
+        const vals = Object.entries(m.values || {})
+          .filter(([, v]) => v)
+          .map(([k, v]) => `${k}: ${v}"`)
+          .join(", ");
+        return `${label}${vals ? ` (${vals})` : ""}`;
+      })
+      .join(" | ");
+
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(summary);
+        setShareFeedback("Measurement summary copied! Paste it in any tailor chat.");
+        setTimeout(() => setShareFeedback(null), 4000);
+      } else {
+        navigate({ to: "/customer/chat" });
+      }
+    } catch {
+      navigate({ to: "/customer/chat" });
+    }
+  };
+
+  const recommendedTailors = useMemo(() => {
+    return tailors.filter((t) => !t?.isPaused).slice(0, 3);
+  }, [tailors]);
+
+  const featuredTailor = recommendedTailors[0] || tailors[0];
+  const featuredImg = assetUrl(
+    featuredTailor?.documents?.shopPhoto ||
+      featuredTailor?.documents?.tailorPhoto ||
+      featuredTailor?.designs?.[0]?.image
+  );
+
+  const activeBookings = useMemo(
+    () => bookings.filter((b) => !["completed", "handed_over", "cancelled"].includes(b.status)),
+    [bookings]
+  );
+
+  const inStitchingCount = useMemo(
+    () => bookings.filter((b) => b.status === "in-progress").length,
+    [bookings]
+  );
+
+  const upcomingAppointments = useMemo(() => {
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+    return bookings
+      .filter((b) => !["cancelled", "completed", "handed_over"].includes(b.status))
+      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+      .slice(0, 3);
+  }, [bookings]);
+
+  const nextFitting = upcomingAppointments[0];
+
+  const trendingDesigns = useMemo(() => {
+    const list: any[] = [];
+    for (const t of tailors) {
+      const tId = t._id || t.id;
+      const tName = t.shopName || t.user?.name || "Atelier";
+      if (Array.isArray(t.designs)) {
+        for (const d of t.designs) {
+          if (d && !d.hidden) {
+            list.push({ ...d, tailorId: tId, tailorName: tName });
+          }
+        }
+      }
+    }
+    return list
+      .sort((a, b) => (b.trending ? 1 : 0) - (a.trending ? 1 : 0) || (b.views || 0) - (a.views || 0))
+      .slice(0, 4);
+  }, [tailors]);
+
+  const latestMeasurementDate = useMemo(() => {
+    if (measurements.length === 0) return "None saved yet";
+    const sorted = [...measurements].sort(
+      (a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime()
+    );
+    const d = sorted[0]?.updatedAt;
+    return d
+      ? `Updated ${new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
+      : `${measurements.length} profile${measurements.length > 1 ? "s" : ""} ready`;
+  }, [measurements]);
+
   if (view) return null;
 
+  const firstName = user?.name?.split(" ")[0] || "Guest";
+
   return (
-    <PageShell title={`Welcome back, ${user?.name?.split(" ")[0] || "Riya"}`} subtitle="Your perfect stitch starts here.">
+    <PageShell title={`Welcome back, ${firstName}`} subtitle="Your perfect stitch starts here.">
+      {error && (
+        <Card className="p-4 border-rose-200 bg-rose-50 text-rose-800 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2 text-sm">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+          <Button size="sm" variant="outline" className="rounded-full border-rose-300 text-rose-800 gap-1" onClick={fetchDashboard}>
+            <RefreshCw className="h-3.5 w-3.5" /> Retry
+          </Button>
+        </Card>
+      )}
+
       {/* Hero */}
       <Card className="relative overflow-hidden p-8 lg:p-10 border-0 shadow-navy bg-gradient-navy text-cream">
         <div className="absolute -top-24 -right-10 h-80 w-80 rounded-full bg-gold/20 blur-3xl" />
@@ -75,19 +250,34 @@ function CustomerDashboard() {
                 </Button>
               </Link>
               <Link to="/customer/catalog">
-                <Button variant="outline" className="rounded-xl h-11 px-5 bg-background border-cream/30 text-navy hover:bg-white/10">
+                <Button variant="outline" className="rounded-xl h-11 px-5 bg-cream/10 border-cream/30 text-cream hover:bg-cream/20">
                   Browse designs
                 </Button>
               </Link>
             </div>
           </div>
           <div className="hidden lg:block">
-            <div className="relative h-64 rounded-3xl overflow-hidden gold-border shadow-glow">
-              <img src="https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=900&q=80" alt="" className="h-full w-full object-cover" />
-              <div className="absolute inset-0 bg-gradient-to-t from-navy-deep/80 via-transparent" />
+            <div className="relative h-64 rounded-3xl overflow-hidden gold-border shadow-glow bg-navy-deep">
+              {featuredImg ? (
+                <img
+                  src={featuredImg}
+                  alt={featuredTailor?.shopName || "Featured Atelier"}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="h-full w-full flex items-center justify-center bg-gradient-to-br from-navy to-navy-deep">
+                  <Scissors className="h-14 w-14 text-gold/50" />
+                </div>
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-navy-deep/85 via-navy-deep/20" />
               <div className="absolute bottom-4 left-4 right-4 text-cream">
                 <p className="text-[10px] uppercase tracking-[0.28em] text-gold">Featured Atelier</p>
-                <p className="font-display text-xl mt-1">House of Couture · Spring '26</p>
+                <p className="font-display text-xl mt-1 truncate">
+                  {featuredTailor?.shopName || featuredTailor?.user?.name || "Curated Studios"}
+                </p>
+                {featuredTailor?.address?.city && (
+                  <p className="text-xs text-cream/70 mt-0.5">{featuredTailor.address.city}</p>
+                )}
               </div>
             </div>
           </div>
@@ -96,10 +286,48 @@ function CustomerDashboard() {
 
       {/* Quick stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard icon={<ShoppingBag className="h-5 w-5" />} label="Active orders" value="3" hint="2 in stitching" tint="bg-gradient-cream text-navy" />
-        <StatCard icon={<Ruler className="h-5 w-5" />} label="Measurements" value="Saved" hint="Updated Mar 12" tint="bg-gradient-champagne text-navy" />
-        <StatCard icon={<Heart className="h-5 w-5" />} label="Saved tailors" value="8" hint="2 new this week" tint="bg-gradient-rose text-navy" />
-        <StatCard icon={<CalendarDays className="h-5 w-5" />} label="Next fitting" value="Mar 22" hint="Studio Kavya · 4 PM" tint="bg-gradient-navy text-cream" />
+        <StatCard
+          icon={<ShoppingBag className="h-5 w-5" />}
+          label="Active orders"
+          value={loading ? "—" : String(activeBookings.length)}
+          hint={inStitchingCount > 0 ? `${inStitchingCount} in stitching` : `${bookings.length} total bookings`}
+          tint="bg-gradient-cream text-navy"
+          onClick={() => navigate({ to: "/customer/orders" })}
+        />
+        <StatCard
+          icon={<Ruler className="h-5 w-5" />}
+          label="Measurements"
+          value={loading ? "—" : measurements.length > 0 ? `${measurements.length} Saved` : "0 Saved"}
+          hint={latestMeasurementDate}
+          tint="bg-gradient-champagne text-navy"
+          onClick={() => navigate({ to: "/customer/measurements" })}
+        />
+        <StatCard
+          icon={<Heart className="h-5 w-5" />}
+          label="Saved tailors"
+          value={loading ? "—" : String(savedIds.size)}
+          hint={savedIds.size > 0 ? "Your favourite ateliers" : "Tap heart to save"}
+          tint="bg-gradient-rose text-navy"
+          onClick={() => navigate({ to: "/customer/saved" })}
+        />
+        <StatCard
+          icon={<CalendarDays className="h-5 w-5" />}
+          label="Next fitting"
+          value={
+            loading
+              ? "—"
+              : nextFitting?.date
+                ? new Date(nextFitting.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+                : "None"
+          }
+          hint={
+            nextFitting
+              ? `${nextFitting.tailor?.shopName || nextFitting.tailor?.user?.name || "Tailor"} · ${nextFitting.timeSlot}`
+              : "Book a consultation"
+          }
+          tint="bg-gradient-navy text-cream"
+          onClick={() => navigate({ to: "/customer/appointments" })}
+        />
       </div>
 
       {/* Recommended tailors */}
@@ -107,7 +335,7 @@ function CustomerDashboard() {
         <div className="flex items-center justify-between mb-5">
           <div>
             <h3 className="font-display text-xl text-navy">Recommended for you</h3>
-            <p className="text-xs text-navy/60">Hand-picked ateliers based on your style</p>
+            <p className="text-xs text-navy/60">Hand-picked ateliers ready for your next outfit</p>
           </div>
           <Link to="/customer/discover">
             <Button variant="ghost" size="sm" className="rounded-full text-gold hover:bg-gold/10">
@@ -115,38 +343,103 @@ function CustomerDashboard() {
             </Button>
           </Link>
         </div>
-        <div className="grid md:grid-cols-3 gap-4">
-          {tailors.map((t) => (
-            <div key={t.name} className="group rounded-2xl overflow-hidden border border-border bg-cream hover:shadow-glow hover:border-gold/40 transition">
-              <div className="relative h-44 overflow-hidden">
-                <img src={t.img} alt={t.name} className="h-full w-full object-cover group-hover:scale-105 transition duration-500" />
-                <div className="absolute inset-0 bg-gradient-to-t from-navy-deep/70 via-transparent" />
-                <button className="absolute top-3 right-3 h-9 w-9 rounded-full bg-black/40 backdrop-blur flex items-center justify-center hover:bg-black/60 transition">
-                  <Heart className="h-4 w-4 text-rose-400" />
-                </button>
-                <div className="absolute bottom-3 left-3 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/40 backdrop-blur text-[11px] font-medium text-navy">
-                  <Star className="h-3 w-3 fill-gold text-gold" /> {t.rating}
-                </div>
-              </div>
-              <div className="p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="font-display text-base text-navy">{t.name}</p>
-                    <p className="text-[11px] text-navy/50 flex items-center gap-1 mt-0.5">
-                      <MapPin className="h-3 w-3" /> {t.city}
-                    </p>
+
+        {loading ? (
+          <div className="py-12 flex flex-col items-center justify-center text-mocha/70">
+            <Loader2 className="h-7 w-7 animate-spin text-gold mb-2" />
+            <p className="text-xs">Loading curated ateliers…</p>
+          </div>
+        ) : recommendedTailors.length === 0 ? (
+          <div className="py-10 text-center text-mocha/70">
+            <p className="text-sm">No ateliers available right now.</p>
+            <Link to="/customer/discover">
+              <Button variant="outline" size="sm" className="mt-3 rounded-full border-navy/20 text-navy">
+                Explore Discover
+              </Button>
+            </Link>
+          </div>
+        ) : (
+          <div className="grid md:grid-cols-3 gap-4">
+            {recommendedTailors.map((t) => {
+              const tId = String(t._id || t.id);
+              const name = t.shopName || t.user?.name || "Premium Atelier";
+              const city = [t.address?.area, t.address?.city].filter(Boolean).join(" · ") || (t.workType === "home" ? "Home Atelier" : "Boutique Studio");
+              const startPrice =
+                Array.isArray(t.rates) && t.rates.length > 0
+                  ? Math.min(...t.rates.filter((r: any) => typeof r?.stitchingCost === "number").map((r: any) => r.stitchingCost))
+                  : null;
+              const imgUrl = assetUrl(t.documents?.shopPhoto || t.documents?.tailorPhoto || t.documents?.passportPhoto);
+              const isSaved = savedIds.has(tId);
+              const specialties = Array.isArray(t.rates) && t.rates.length > 0
+                ? t.rates.slice(0, 2).map((r: any) => r.dressType).join(" · ")
+                : t.workType === "home"
+                  ? "Home Boutique · Custom Stitching"
+                  : "Bespoke Studio · Alterations";
+
+              return (
+                <div
+                  key={tId}
+                  onClick={() => navigate({ to: "/customer/tailor/$id", params: { id: tId } })}
+                  className="group rounded-2xl overflow-hidden border border-border bg-cream hover:shadow-glow hover:border-gold/40 transition cursor-pointer"
+                >
+                  <div className="relative h-44 overflow-hidden bg-gradient-to-br from-navy/10 to-gold/10">
+                    {imgUrl ? (
+                      <img src={imgUrl} alt={name} className="h-full w-full object-cover group-hover:scale-105 transition duration-500" />
+                    ) : (
+                      <div className="h-full w-full flex items-center justify-center bg-gradient-navy text-gold">
+                        <Scissors className="h-10 w-10 opacity-60" />
+                      </div>
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-navy-deep/75 via-transparent" />
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleSaveTailor(tId);
+                      }}
+                      aria-label={isSaved ? "Unsave tailor" : "Save tailor"}
+                      className="absolute top-3 right-3 h-9 w-9 rounded-full bg-black/45 backdrop-blur flex items-center justify-center hover:bg-black/65 transition"
+                    >
+                      <Heart className={`h-4 w-4 ${isSaved ? "fill-rose-400 text-rose-400" : "text-white"}`} />
+                    </button>
+                    <div className="absolute bottom-3 left-3 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/55 backdrop-blur text-[11px] font-medium text-cream">
+                      <Star className="h-3 w-3 fill-gold text-gold" /> {t.rating ? Number(t.rating).toFixed(1) : "4.8"}
+                    </div>
                   </div>
-                  <Badge className="rounded-full bg-gold/20 text-gold border-gold/30 text-[10px]">{t.orders}+ orders</Badge>
+                  <div className="p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-display text-base text-navy truncate">{name}</p>
+                        <p className="text-[11px] text-navy/60 flex items-center gap-1 mt-0.5 truncate">
+                          <MapPin className="h-3 w-3 shrink-0" /> {city}
+                        </p>
+                      </div>
+                      <Badge className="rounded-full bg-gold/20 text-navy border-gold/30 text-[10px] shrink-0">
+                        {t.reviewCount ? `${t.reviewCount} reviews` : t.isVerified ? "Verified" : "Atelier"}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-mocha/70 mt-2 truncate">{specialties}</p>
+                    <div className="flex items-center justify-between mt-4">
+                      <p className="text-sm font-display text-navy">
+                        {startPrice && Number.isFinite(startPrice) ? `from ₹${startPrice.toLocaleString()}` : "Custom quote"}
+                      </p>
+                      <Button
+                        size="sm"
+                        className="rounded-full h-8 bg-gradient-gold text-navy-deep hover:opacity-95 font-bold"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate({ to: "/customer/book/$id", params: { id: tId } });
+                        }}
+                      >
+                        Book
+                      </Button>
+                    </div>
+                  </div>
                 </div>
-                <p className="text-xs text-navy/40 mt-2">{t.tag}</p>
-                <div className="flex items-center justify-between mt-4">
-                  <p className="text-sm font-display text-gold">{t.price}</p>
-                  <Button size="sm" className="rounded-full h-8 bg-gradient-gold text-navy-deep hover:opacity-95 font-bold">Book</Button>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </Card>
 
       {/* Orders + Trending */}
@@ -163,25 +456,51 @@ function CustomerDashboard() {
               </Button>
             </Link>
           </div>
-          <div className="space-y-3">
-            {recentOrders.map((o) => (
-              <div key={o.id} className="flex items-center gap-4 p-3 rounded-2xl bg-gradient-soft border border-gold/60 hover:border-gold/40 transition">
-                <div className="h-10 w-10 rounded-xl bg-gradient-navy text-cream flex items-center justify-center font-display text-[10px] px-1 text-center">
-                  {(o as any).orderId ? (o as any).orderId.replace('TA-', '') : o.id.slice(-3).toUpperCase()}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-navy">{o.item}</p>
-                  <p className="text-[11px] text-muted-foreground">by {o.tailor}</p>
-                </div>
-                <div className="text-right">
-                  <Badge className={`rounded-full text-[10px] ${o.tint}`}>{o.status}</Badge>
-                  <p className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1 justify-end">
-                    <Clock className="h-3 w-3" /> {o.delivery}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
+          {loading ? (
+            <div className="py-10 text-center text-xs text-mocha/70">Loading your orders…</div>
+          ) : bookings.length === 0 ? (
+            <div className="py-10 text-center space-y-3">
+              <p className="text-sm text-mocha/70">You haven't placed any orders yet.</p>
+              <Link to="/customer/discover">
+                <Button size="sm" className="rounded-full bg-gradient-navy text-cream">Book your first stitch</Button>
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {bookings.slice(0, 3).map((b) => {
+                const st = statusMeta[b.status] || { label: b.status || "Pending", tint: "bg-secondary text-navy" };
+                const tName = b.tailor?.shopName || b.tailor?.user?.name || "Tailor";
+                const deliveryText = b.expectedHandoverDate
+                  ? new Date(b.expectedHandoverDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+                  : b.date
+                    ? new Date(b.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+                    : "TBD";
+
+                return (
+                  <Link
+                    key={b._id}
+                    to="/customer/order/$id"
+                    params={{ id: b._id }}
+                    className="flex items-center gap-4 p-3 rounded-2xl bg-gradient-soft border border-gold/60 hover:border-gold transition"
+                  >
+                    <div className="h-10 w-10 rounded-xl bg-gradient-navy text-cream flex items-center justify-center font-display text-[10px] px-1 text-center shrink-0">
+                      {b.orderId ? b.orderId.replace("TA-", "") : String(b._id).slice(-4).toUpperCase()}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-navy truncate">{b.dressType}</p>
+                      <p className="text-[11px] text-muted-foreground truncate">by {tName}</p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <Badge className={`rounded-full text-[10px] ${st.tint}`}>{st.label}</Badge>
+                      <p className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1 justify-end">
+                        <Clock className="h-3 w-3" /> {deliveryText}
+                      </p>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
         </Card>
 
         <Card className="p-6 border-gold/60 shadow-luxe">
@@ -196,18 +515,44 @@ function CustomerDashboard() {
               </Button>
             </Link>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            {trending.map((d) => (
-              <div key={d.name} className="group relative rounded-2xl overflow-hidden h-36 cursor-pointer">
-                <img src={d.img} alt={d.name} className="h-full w-full object-cover group-hover:scale-105 transition duration-500" />
-                <div className="absolute inset-0 bg-gradient-to-t from-navy-deep/85 via-navy-deep/30 to-transparent" />
-                <div className="absolute bottom-2 left-2.5 right-2.5">
-                  <p className="text-[11px] font-medium text-navy truncate">{d.name}</p>
-                  <p className="text-[10px] text-gold">{d.price}</p>
-                </div>
-              </div>
-            ))}
-          </div>
+          {loading ? (
+            <div className="py-10 text-center text-xs text-mocha/70">Loading designs…</div>
+          ) : trendingDesigns.length === 0 ? (
+            <div className="py-10 text-center space-y-3">
+              <p className="text-sm text-mocha/70">Explore our ateliers to discover custom designs.</p>
+              <Link to="/customer/catalog">
+                <Button size="sm" variant="outline" className="rounded-full border-navy/20 text-navy">Open Catalog</Button>
+              </Link>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              {trendingDesigns.map((d, idx) => {
+                const img = assetUrl(d.image);
+                return (
+                  <div
+                    key={d._id || idx}
+                    onClick={() => navigate({ to: "/customer/tailor/$id", params: { id: d.tailorId } })}
+                    className="group relative rounded-2xl overflow-hidden h-36 cursor-pointer bg-gradient-navy"
+                  >
+                    {img ? (
+                      <img src={img} alt={d.name} className="h-full w-full object-cover group-hover:scale-105 transition duration-500" />
+                    ) : (
+                      <div className="h-full w-full flex items-center justify-center">
+                        <Sparkles className="h-7 w-7 text-gold/60" />
+                      </div>
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-navy-deep/90 via-navy-deep/30 to-transparent" />
+                    <div className="absolute bottom-2 left-2.5 right-2.5">
+                      <p className="text-[11px] font-medium text-cream truncate">{d.name}</p>
+                      <p className="text-[10px] text-gold">
+                        {d.price ? `₹${Number(d.price).toLocaleString()}` : d.tailorName}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </Card>
       </div>
 
@@ -215,64 +560,144 @@ function CustomerDashboard() {
       <div className="grid lg:grid-cols-2 gap-6">
         <Card className="p-6 border-gold/60 shadow-luxe bg-gradient-champagne">
           <div className="flex items-start gap-4">
-            <div className="h-12 w-12 rounded-2xl bg-gradient-navy text-cream flex items-center justify-center">
+            <div className="h-12 w-12 rounded-2xl bg-gradient-navy text-cream flex items-center justify-center shrink-0">
               <Ruler className="h-5 w-5" />
             </div>
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
               <p className="text-[10px] uppercase tracking-[0.22em] text-mocha">Measurement profile</p>
-              <h3 className="font-display text-xl text-navy mt-1">All measurements saved ✨</h3>
-              <p className="text-xs text-mocha/80 mt-1">Bust · Waist · Hip · Shoulder · Sleeve · Inseam — last updated Mar 12.</p>
-              <div className="flex gap-2 mt-4">
-                <Button size="sm" className="rounded-full bg-gradient-navy text-cream h-8">Update</Button>
-                <Button size="sm" variant="outline" className="rounded-full h-8 border-navy/20 text-navy bg-white/60">Share with tailor</Button>
+              <h3 className="font-display text-xl text-navy mt-1">
+                {measurements.length > 0
+                  ? `${measurements.length} measurement set${measurements.length > 1 ? "s" : ""} saved ✨`
+                  : "Save your measurements once"}
+              </h3>
+              <p className="text-xs text-mocha/80 mt-1">
+                {measurements.length > 0
+                  ? `${measurements.map((m: any) => m.label || m.garment).slice(0, 4).join(" · ")} — ${latestMeasurementDate}`
+                  : "Add Chest, Waist, Hip & Shoulder sizes so every tailor gets your exact fit."}
+              </p>
+              {shareFeedback && (
+                <p className="mt-2 text-xs text-emerald-700 font-medium flex items-center gap-1">
+                  <Check className="h-3.5 w-3.5" /> {shareFeedback}
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2 mt-4">
+                <Button
+                  size="sm"
+                  className="rounded-full bg-gradient-navy text-cream h-8"
+                  onClick={() => navigate({ to: "/customer/measurements" })}
+                >
+                  {measurements.length > 0 ? "Update" : "Add Measurements"}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="rounded-full h-8 border-navy/20 text-navy bg-white/60"
+                  onClick={handleShareMeasurements}
+                >
+                  Share with tailor
+                </Button>
               </div>
             </div>
           </div>
         </Card>
 
         <Card className="p-6 border-gold/60 shadow-luxe">
-          <div className="flex items-center gap-2 mb-4">
-            <CalendarDays className="h-4 w-4 text-navy" />
-            <h3 className="font-display text-xl text-navy">Upcoming appointments</h3>
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <CalendarDays className="h-4 w-4 text-navy" />
+              <h3 className="font-display text-xl text-navy">Upcoming appointments</h3>
+            </div>
+            <Link to="/customer/appointments">
+              <Button variant="ghost" size="sm" className="rounded-full text-navy hover:bg-champagne/50">
+                All <ArrowUpRight className="h-3 w-3 ml-1" />
+              </Button>
+            </Link>
           </div>
-          <div className="space-y-3">
-            <Appt date="Tomorrow · 4 PM" tailor="Studio Kavya" purpose="Bridal Lehenga · 1st trial" />
-            <Appt date="Sat, Mar 22" tailor="Atelier Dev" purpose="Suit measurements" />
-          </div>
+          {upcomingAppointments.length === 0 ? (
+            <div className="py-6 text-center">
+              <p className="text-sm text-mocha/70">No upcoming fittings scheduled.</p>
+              <Link to="/customer/discover">
+                <Button size="sm" variant="outline" className="mt-3 rounded-full border-navy/20 text-navy">
+                  Schedule a visit
+                </Button>
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {upcomingAppointments.slice(0, 2).map((b) => {
+                const dateStr = b.date
+                  ? `${new Date(b.date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} · ${b.timeSlot}`
+                  : b.timeSlot;
+                const tName = b.tailor?.shopName || b.tailor?.user?.name || "Tailor";
+                return (
+                  <Appt
+                    key={b._id}
+                    date={dateStr}
+                    tailor={tName}
+                    purpose={b.dressType}
+                    onDetails={() => navigate({ to: "/customer/order/$id", params: { id: b._id } })}
+                  />
+                );
+              })}
+            </div>
+          )}
         </Card>
       </div>
     </PageShell>
   );
 }
 
-function StatCard({ icon, label, value, hint, tint }: any) {
+function StatCard({
+  icon,
+  label,
+  value,
+  hint,
+  tint,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  hint: string;
+  tint: string;
+  onClick?: () => void;
+}) {
   return (
-    <Card className={`p-5 border-0 shadow-luxe ${tint} relative overflow-hidden`}>
+    <Card
+      onClick={onClick}
+      className={`p-5 border-0 shadow-luxe ${tint} relative overflow-hidden ${onClick ? "cursor-pointer hover:shadow-glow transition" : ""}`}
+    >
       {icon}
       <p className="text-[10px] uppercase tracking-[0.22em] mt-3 opacity-70">{label}</p>
-      <p className="font-display text-3xl mt-1">{value}</p>
-      <p className="text-[11px] mt-1 opacity-70">{hint}</p>
+      <p className="font-display text-3xl mt-1 truncate">{value}</p>
+      <p className="text-[11px] mt-1 opacity-70 truncate">{hint}</p>
     </Card>
   );
 }
 
-function Appt({ date, tailor, purpose }: { date: string; tailor: string; purpose: string }) {
+function Appt({
+  date,
+  tailor,
+  purpose,
+  onDetails,
+}: {
+  date: string;
+  tailor: string;
+  purpose: string;
+  onDetails: () => void;
+}) {
   return (
     <div className="flex items-center gap-4 p-3 rounded-2xl bg-gradient-soft border border-gold/60">
-      <div className="h-12 w-12 rounded-xl bg-gradient-gold text-navy-deep flex flex-col items-center justify-center">
+      <div className="h-12 w-12 rounded-xl bg-gradient-gold text-navy-deep flex flex-col items-center justify-center shrink-0">
         <Sparkles className="h-4 w-4" />
       </div>
-      <div className="flex-1">
-        <p className="text-sm font-medium text-navy">{purpose}</p>
-        <p className="text-[11px] text-muted-foreground">{tailor} · {date}</p>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-medium text-navy truncate">{purpose}</p>
+        <p className="text-[11px] text-muted-foreground truncate">{tailor} · {date}</p>
       </div>
-      <Button size="sm" variant="outline" className="rounded-full h-8 border-navy/20 text-navy">Details</Button>
+      <Button size="sm" variant="outline" className="rounded-full h-8 border-navy/20 text-navy shrink-0" onClick={onDetails}>
+        Details
+      </Button>
     </div>
   );
 }
-
-
-
-
-
-

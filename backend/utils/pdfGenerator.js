@@ -49,8 +49,8 @@ exports.buildInvoicePDF = (booking, doc) => {
   doc.moveDown(0.5);
   
   const amount = booking.amount || 0;
-  const advance = booking.baseAmountPaid || Math.min(500, amount);
-  const remaining = amount - advance;
+  const advance = Math.min(booking.baseAmountPaid || 0, amount);
+  const remaining = Math.max(0, amount - advance);
   
   doc.font("Helvetica-Bold").fontSize(8).fillColor("#94a3b8").text("TOTAL AMOUNT", 50, doc.y);
   doc.font("Helvetica").fontSize(16).fillColor("#0f172a").text(`INR ${amount}`, 50, doc.y + 2);

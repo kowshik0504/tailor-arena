@@ -51,7 +51,7 @@ export function RoleGuard({ children }: { children: React.ReactNode }) {
           </p>
           <Link
             to={role ? roleHomePath[role] : "/"}
-            className="inline-flex items-center justify-center mt-6 h-11 px-6 rounded-xl bg-gradient-navy text-navy font-medium shadow-navy hover:opacity-95 transition"
+            className="inline-flex items-center justify-center mt-6 h-11 px-6 rounded-xl bg-gradient-navy text-cream font-medium shadow-navy hover:opacity-95 transition"
           >
             Go to my dashboard
           </Link>

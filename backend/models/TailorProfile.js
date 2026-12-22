@@ -101,7 +101,17 @@ const tailorProfileSchema = new mongoose.Schema({
     default: 'pending'
   },
   adminFeedback: { type: String, default: '' },
-  pendingFields: { type: Object, default: {} },
+  pendingFields: {
+    shopName: { type: String },
+    address: { type: mongoose.Schema.Types.Mixed },
+    phone: { type: String },
+    shopNumber: { type: String },
+    houseDetails: { type: String },
+    documentUrl: { type: String },
+    reason: { type: String },
+    rates: { type: mongoose.Schema.Types.Mixed },
+    addons: { type: mongoose.Schema.Types.Mixed }
+  },
   registrationFee: { type: Number, required: true },
   paid: { type: Boolean, default: false },
   activationFeeTriggered: { type: Boolean, default: false },
@@ -144,7 +154,7 @@ const tailorProfileSchema = new mongoose.Schema({
   withdrawals: [{
     date: { type: Date, default: Date.now },
     amount: { type: Number, required: true },
-    status: { type: String, enum: ['pending', 'completed', 'failed'], default: 'completed' }
+    status: { type: String, enum: ['pending', 'completed', 'failed', 'rejected'], default: 'completed' }
   }]
 }, { timestamps: true });
 

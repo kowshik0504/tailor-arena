@@ -24,6 +24,7 @@ router.put('/:id/confirm-cash', protect, roleCheck('tailor'), bookingController.
 router.put('/:id/reject-cash', protect, roleCheck('tailor'), bookingController.rejectCashPayment);
 
 router.put('/:id/handover', protect, roleCheck('tailor'), bookingController.markHandover);
+router.put('/:id/notes', protect, roleCheck('tailor'), bookingController.updateBookingNotes);
 router.get('/:id/invoice', protect, bookingController.downloadInvoice);
 router.put('/:id/delay-handover', protect, roleCheck('tailor'), bookingController.delayHandover);
 

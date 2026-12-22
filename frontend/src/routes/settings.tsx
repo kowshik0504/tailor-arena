@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { PageShell } from "@/components/TopBar";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +30,7 @@ const palettes = [
 function SettingsPage() {
   const { theme, setTheme } = useTheme();
   const { user, updatePreferences } = useAuth();
+  const navigate = useNavigate();
   const [isSupportOpen, setIsSupportOpen] = useState(false);
   const [changeReqModal, setChangeReqModal] = useState(false);
   const [crForm, setCrForm] = useState({ shopName: "", address: "", reason: "", documentUrl: "" });
@@ -38,14 +39,14 @@ function SettingsPage() {
 
   useEffect(() => {
     if (user?.role === 'tailor') {
-      api.get('/api/tailors/profile').then(res => setTailorProfile(res.data.profile)).catch(console.error);
+      api.get('/tailors/profile').then(res => setTailorProfile(res.data)).catch(console.error);
     }
   }, [user]);
 
   const submitChangeRequest = async () => {
     setCrStatus({ loading: true, msg: "" });
     try {
-      const res = await api.post("/api/tailors/profile-change-request", crForm);
+      const res = await api.post("/tailors/profile-change-request", crForm);
       setCrStatus({ loading: false, msg: res.data.message });
       setTimeout(() => setChangeReqModal(false), 2000);
     } catch (err: any) {
@@ -112,7 +113,7 @@ function SettingsPage() {
                   ["GSTIN", user?.gstin || "Not provided"],
                   ["Established", user?.established || "Not provided"],
                   ["Address", user?.location ? [user.location.street, user.location.area, user.location.city, user.location.pincode].filter(Boolean).join(", ") : "Not provided"],
-                  ["Location Pin", user?.location?.latitude ? `${user.location.latitude}� N, ${user.location.longitude}� E` : "Not provided"],
+                  ["Location Pin", user?.location?.latitude ? `${user.location.latitude}° N, ${user.location.longitude}° E` : "Not provided"],
                 ].map(([l, v]) => (
                   <div key={l as string}>
                     <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1.5">{l}</p>
@@ -128,9 +129,14 @@ function SettingsPage() {
                   <p className="text-sm font-medium text-navy">Profile Locked</p>
                   <p className="text-xs text-muted-foreground mt-0.5">Your atelier details have been verified and cannot be changed directly.</p>
                 </div>
-                <Button disabled={Object.keys(tailorProfile?.pendingFields || {}).length > 0} onClick={() => setChangeReqModal(true)} variant="outline" className="rounded-full border-gold/70 text-xs h-8 shrink-0 hover:bg-gold/20">
-                  {Object.keys(tailorProfile?.pendingFields || {}).length > 0 ? "Change Request Pending" : "Request Profile Change"}
-                </Button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Button onClick={openSupport} variant="outline" className="rounded-full border-gold/70 text-xs h-8 hover:bg-gold/20">
+                    Support Assistant
+                  </Button>
+                  <Button disabled={Object.keys(tailorProfile?.pendingFields || {}).length > 0} onClick={() => setChangeReqModal(true)} variant="outline" className="rounded-full border-gold/70 text-xs h-8 hover:bg-gold/20">
+                    {Object.keys(tailorProfile?.pendingFields || {}).length > 0 ? "Change Request Pending" : "Request Profile Change"}
+                  </Button>
+                </div>
               </div>
               {tailorProfile?.adminFeedback && (
                 <div className="p-3 mt-2 bg-rose-50 border border-rose-200 rounded-lg">
@@ -200,7 +206,8 @@ function SettingsPage() {
               ))}
             </div>
             <div className="mt-5 flex gap-2">
-              <Button variant="outline" className="rounded-full border-gold/70 text-navy" onClick={() => window.location.href='/billing'}>View Invoices</Button>
+              <Button variant="outline" className="rounded-full border-gold/70 text-navy" onClick={() => navigate({ to: '/billing' })}>View Invoices</Button>
+              <Button variant="outline" className="rounded-full border-gold/70 text-navy" onClick={() => setIsPlanModalOpen(true)}>Compare Plans</Button>
             </div>
           </Card>
         </div>

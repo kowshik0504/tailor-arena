@@ -147,7 +147,7 @@ export function AppSidebar() {
               Tailor Arena
             </span>
             <span className="text-[9px] uppercase tracking-[0.32em] text-mocha/70">
-              Precision Â· Style Â· Stitching
+              Precision · Style · Stitching
             </span>
           </div>
         </div>

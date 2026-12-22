@@ -2,24 +2,21 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { PageShell } from "@/components/TopBar";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { HandCoins, CheckCircle2, Loader2 } from "lucide-react";
+import { HandCoins, Loader2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import api from "@/lib/api";
 
 export const Route = createFileRoute("/customer/pay-cash")({
-  validateSearch: (search: Record<string, unknown>) => {
-    return {
-      orderId: search.orderId as string | undefined,
-    }
-  },
+  validateSearch: (search: Record<string, unknown>): { orderId?: string } => ({
+    ...(typeof search.orderId === "string" ? { orderId: search.orderId } : {}),
+  }),
   component: PayCash,
 });
 
 function PayCash() {
-  const search = Route.useSearch() as { orderId?: string };
+  const search = Route.useSearch();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
-  const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
 
   const orderId = search.orderId;
@@ -34,7 +31,6 @@ function PayCash() {
     const triggerCashRequest = async () => {
       try {
         await api.put(`/bookings/${orderId}/request-cash`);
-        setSuccess(true);
       } catch (err: any) {
         setError(err.response?.data?.message || "Failed to notify tailor.");
       } finally {
@@ -61,8 +57,8 @@ function PayCash() {
               </div>
               <h2 className="font-display text-2xl text-red-600 mb-2">Error</h2>
               <p className="text-muted-foreground text-sm mb-6">{error}</p>
-              <Button 
-                className="w-full h-12 rounded-xl bg-navy text-cream text-lg hover:bg-navy/90" 
+              <Button
+                className="w-full h-12 rounded-xl bg-navy text-cream text-lg hover:bg-navy/90"
                 onClick={() => navigate({ to: "/customer" })}
               >
                 Back to Dashboard
@@ -75,11 +71,11 @@ function PayCash() {
               </div>
               <h2 className="font-display text-2xl text-navy mb-2">Tailor Notified</h2>
               <p className="text-muted-foreground text-sm mb-8 px-4">
-                We've notified the tailor that you will be paying the remaining balance in cash. 
+                We've notified the tailor that you will be paying the remaining balance in cash.
                 Please keep the exact amount ready.
               </p>
-              <Button 
-                className="w-full h-12 rounded-xl bg-gradient-navy text-cream text-lg shadow-glow" 
+              <Button
+                className="w-full h-12 rounded-xl bg-gradient-navy text-cream text-lg shadow-glow"
                 onClick={() => navigate({ to: "/customer" })}
               >
                 Back to Dashboard

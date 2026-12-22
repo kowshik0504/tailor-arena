@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const mongoose = require('mongoose');
 require('dotenv').config();
 
 const connectDB = require('./config/db');
@@ -14,13 +15,18 @@ const User = require('./models/User');
 
 const seedAdmin = async () => {
   try {
-    const adminEmail = 'tailors12345678@gmail.com';
+    const adminEmail = process.env.ADMIN_EMAIL?.trim();
+    const adminPassword = process.env.ADMIN_PASSWORD;
+    if (!adminEmail || !adminPassword) {
+      return;
+    }
+
     const adminExists = await User.findOne({ email: adminEmail });
     if (!adminExists) {
       await User.create({
         name: 'Super Admin',
         email: adminEmail,
-        password: 'kowshik@123',
+        password: adminPassword,
         role: 'admin',
         isProfileComplete: true
       });
@@ -28,7 +34,7 @@ const seedAdmin = async () => {
     } else {
       // Force update role and password just in case they were registered as tailor
       adminExists.role = 'admin';
-      adminExists.password = 'kowshik@123';
+      adminExists.password = adminPassword;
       await adminExists.save();
       console.log('✅ Default Admin updated successfully');
     }
@@ -44,10 +50,35 @@ connectDB().then(() => {
 // Server started successfully
 const app = express();
 
-app.use(cors());
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ limit: '50mb', extended: true }));
+const allowedOrigins = [
+  process.env.FRONTEND_URL,
+  'http://localhost:5173',
+  'http://127.0.0.1:5173'
+].filter(Boolean);
+
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.includes(origin) || /^https:\/\/[^/]+\.vercel\.app$/.test(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error('Not allowed by CORS'));
+  },
+  credentials: true
+}));
+app.use(express.json({ limit: '15mb' }));
+app.use(express.urlencoded({ limit: '15mb', extended: true }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
+app.get('/api/health', (req, res) => {
+  const dbState = mongoose.connection.readyState;
+  res.json({
+    status: dbState === 1 ? 'ok' : 'degraded',
+    db: dbState === 1 ? 'connected' : 'disconnected',
+    uptime: process.uptime(),
+    timestamp: new Date().toISOString()
+  });
+});
 
 app.use('/api/auth', authRoutes);
 app.use('/api/tailors', tailorRoutes);

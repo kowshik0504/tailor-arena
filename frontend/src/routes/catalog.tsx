@@ -57,7 +57,7 @@ const HEIGHTS = ["h-64", "h-72", "h-80", "h-96"];
 
 const seed: Design[] = [];
 
-import api from "@/lib/api";
+import api, { assetUrl } from "@/lib/api";
 
 function Catalog() {
   const [designs, setDesigns] = useState<Design[]>([]);
@@ -93,7 +93,7 @@ function Catalog() {
     const fetchBookings = async () => {
       try {
         const res = await api.get('/bookings/tailor');
-        const pendingBookings = res.data.filter((b: any) => ['pending', 'accepted'].includes(b.status));
+        const pendingBookings = res.data.filter((b: any) => ['pending', 'confirmed'].includes((b.status || '').toLowerCase()));
         const formattedRequests = pendingBookings.map((b: any) => ({
           id: b._id,
           customer: b.customer?.name || "Unknown Customer",
@@ -279,7 +279,14 @@ function Catalog() {
             {filtered.map((d) => (
               <Card key={d.id} className="overflow-hidden border-gold/60 shadow-luxe group flex flex-col">
                 <button onClick={() => setDetail(d)} className={`relative ${d.gradient} h-80 text-left overflow-hidden`}>
-                  {d.image && <img src={d.image} className="absolute inset-0 w-full h-full object-cover" alt={d.name} />}
+                  {d.image && (
+                    <img
+                      src={assetUrl(d.image)}
+                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+                      className="absolute inset-0 w-full h-full object-cover"
+                      alt={d.name}
+                    />
+                  )}
                   <div className="absolute inset-0 bg-black/20" />
                   <div className="absolute top-3 left-3 flex gap-1.5 z-10">
                     {d.featured && <Badge className="bg-gradient-gold text-navy border-0 text-[10px] gap-1"><Award className="h-3 w-3" />Featured</Badge>}
@@ -336,7 +343,14 @@ function Catalog() {
           <div className="grid md:grid-cols-2 gap-4">
             {requests.map((r) => (
               <Card key={r.id} className="overflow-hidden border-gold/60 shadow-luxe">
-                <div className="h-44 relative bg-cover bg-center bg-gray-100" style={r.img.includes('data:image') || r.img.includes('http') || r.img.includes('/') ? { backgroundImage: `url(${r.img})` } : {}}>
+                <div
+                  className="h-44 relative bg-cover bg-center bg-gray-100"
+                  style={
+                    r.img.includes("data:image") || r.img.includes("http") || r.img.includes("/")
+                      ? { backgroundImage: `url(${assetUrl(r.img)})` }
+                      : {}
+                  }
+                >
                   {!(r.img.includes('data:image') || r.img.includes('http') || r.img.includes('/')) && <div className={`absolute inset-0 ${r.img}`} />}
                   <Badge className="absolute top-3 left-3 bg-white/90 text-navy border-0 text-[10px]">{r.type} reference</Badge>
                 </div>
@@ -372,7 +386,14 @@ function Catalog() {
             <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-5 space-y-5">
               {completed.map((c) => (
                 <Card key={c.id} className={`relative overflow-hidden border-gold/60 shadow-luxe break-inside-avoid ${c.g || 'bg-gradient-gold'} ${c.h || 'h-80'}`}>
-                  {c.image && <img src={c.image} className="absolute inset-0 w-full h-full object-cover" alt={c.title} />}
+                  {c.image && (
+                    <img
+                      src={assetUrl(c.image)}
+                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+                      className="absolute inset-0 w-full h-full object-cover"
+                      alt={c.title}
+                    />
+                  )}
                   <div className="absolute inset-0 bg-black/10" />
                   <div className="absolute top-3 left-3"><Badge className="bg-white/90 text-navy border-0 text-[10px] shadow-sm">{c.tag}</Badge></div>
                   <div className="absolute bottom-0 inset-x-0 p-3 bg-gradient-to-t from-black/70 to-transparent text-white">
@@ -434,7 +455,14 @@ function HighlightCard({ title, design, metric, icon }: { title: string; design:
   return (
     <Card className="overflow-hidden border-gold/60 shadow-luxe">
       <div className={`${design.gradient} h-32 relative overflow-hidden`}>
-        {design.image && <img src={design.image} className="absolute inset-0 w-full h-full object-cover" alt={design.name} />}
+        {design.image && (
+          <img
+            src={assetUrl(design.image)}
+            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+            className="absolute inset-0 w-full h-full object-cover"
+            alt={design.name}
+          />
+        )}
         <div className="absolute top-2 left-2 z-10"><Badge className="bg-white/90 text-navy border-0 text-[10px] gap-1">{icon}{title}</Badge></div>
       </div>
       <div className="p-4 bg-white/60">
@@ -447,10 +475,30 @@ function HighlightCard({ title, design, metric, icon }: { title: string; design:
 }
 
 function UploadDialog({ open, onOpenChange, initial, onSave }: { open: boolean; onOpenChange: (o: boolean) => void; initial: Design | null; onSave: (d: Design) => void }) {
-  const blank: Design = { id: `d${Date.now()}`, name: "", category: CATEGORIES[0], price: 0, delivery: 7, orders: 0, rating: 0, saves: 0, views: 0, description: "", fabric: "", difficulty: "Medium", notes: "", featured: false, trending: false, hidden: false, gradient: GRADIENTS[Math.floor(Math.random() * GRADIENTS.length)], height: HEIGHTS[Math.floor(Math.random() * HEIGHTS.length)] };
-  const [f, setF] = useState<Design>(initial ?? blank);
-  // Sync when initial changes
-  useMemo(() => { setF(initial ?? blank); /* eslint-disable-next-line */ }, [initial, open]);
+  const createBlank = (): Design => ({
+    id: `d${Date.now()}`,
+    name: "",
+    category: CATEGORIES[0],
+    price: 0,
+    delivery: 7,
+    orders: 0,
+    rating: 0,
+    saves: 0,
+    views: 0,
+    description: "",
+    fabric: "",
+    difficulty: "Medium",
+    notes: "",
+    featured: false,
+    trending: false,
+    hidden: false,
+    gradient: GRADIENTS[Math.floor(Math.random() * GRADIENTS.length)],
+    height: HEIGHTS[Math.floor(Math.random() * HEIGHTS.length)],
+  });
+  const [f, setF] = useState<Design>(initial ?? createBlank());
+  useEffect(() => {
+    setF(initial ?? createBlank());
+  }, [initial, open]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -525,7 +573,14 @@ function DetailDialog({ design, profile, onClose, onEdit, onViewAnalytics }: { d
         <div className="grid md:grid-cols-2 gap-5">
           <div className="space-y-2">
             <div className={`${design.gradient} rounded-xl shadow-luxe overflow-hidden`}>
-              {design.image && <img src={design.image} className="w-full h-auto max-h-[70vh] object-contain" alt="Detail" />}
+              {design.image && (
+                <img
+                  src={assetUrl(design.image)}
+                  onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+                  className="w-full h-auto max-h-[70vh] object-contain"
+                  alt="Detail"
+                />
+              )}
             </div>
             <div className="grid grid-cols-4 gap-2">
               {GRADIENTS.slice(0, 4).map((g, i) => <div key={i} className={`${g} h-16 rounded-lg`} />)}

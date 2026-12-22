@@ -6,6 +6,8 @@ const otpGenerator = require('otp-generator');
 const nodemailer = require('nodemailer');
 const path = require('path');
 const fs = require('fs');
+const { normalizeUploadPath } = require('../middleware/upload');
+
 // ================= TOKEN =================
 const generateToken = (id) => {
   return jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '30d' });
@@ -86,7 +88,7 @@ exports.sendFreemiumEmail = async (email, name) => {
   await transporter.sendMail({
     from: `"Tailor Arena" <${process.env.EMAIL_USER}>`,
     to: email,
-    subject: 'Welcome to Tailor Arena - Your Journey Starts Here! ðŸ§µ',
+    subject: 'Welcome to Tailor Arena - Your Journey Starts Here! 🧵',
     html: `
     <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 12px; overflow: hidden; background-color: #ffffff; box-shadow: 0 4px 15px rgba(0,0,0,0.05);">
         <div style="background-color: #2D3436; padding: 30px; text-align: center;">
@@ -103,15 +105,15 @@ exports.sendFreemiumEmail = async (email, name) => {
                 </p>
                 <ul style="color: #2D3436; font-size: 15px; padding-left: 20px; margin-top: 10px;">
                     <li><strong>No Upfront Cost:</strong> Joining and listing your services is completely free.</li>
-                    <li><strong>Activation Fee:</strong> You only pay a one-time activation fee of <strong>â‚¹199</strong> when you receive your <strong>first booking</strong>.</li>
+                    <li><strong>Activation Fee:</strong> You only pay a one-time activation fee of <strong>₹199</strong> when you receive your <strong>first booking</strong>.</li>
                 </ul>
             </div>
 
             <h4 style="margin-bottom: 10px;">Next Steps:</h4>
             <table border="0" cellpadding="0" cellspacing="0" width="100%" style="color: #636E72; font-size: 14px;">
-                <tr><td width="30" style="vertical-align: top; padding-bottom: 10px;">âœ…</td><td style="padding-bottom: 10px;">Check your dashboard daily for new requests.</td></tr>
-                <tr><td width="30" style="vertical-align: top; padding-bottom: 10px;">âœ…</td><td style="padding-bottom: 10px;">Add your best stitching rates to attract more customers.</td></tr>
-                <tr><td width="30" style="vertical-align: top; padding-bottom: 10px;">âœ…</td><td style="padding-bottom: 10px;">When a request arrives, pay the â‚¹199 fee to unlock customer contact details.</td></tr>
+                <tr><td width="30" style="vertical-align: top; padding-bottom: 10px;">✅</td><td style="padding-bottom: 10px;">Check your dashboard daily for new requests.</td></tr>
+                <tr><td width="30" style="vertical-align: top; padding-bottom: 10px;">✅</td><td style="padding-bottom: 10px;">Add your best stitching rates to attract more customers.</td></tr>
+                <tr><td width="30" style="vertical-align: top; padding-bottom: 10px;">✅</td><td style="padding-bottom: 10px;">When a request arrives, pay the ₹199 fee to unlock customer contact details.</td></tr>
             </table>
 
             <div style="text-align: center; margin-top: 40px;">
@@ -145,14 +147,14 @@ exports.sendAcceptanceEmail = async (email, name, tailorName, date, time, bookin
   await transporter.sendMail({
     from: `"Tailor Arena" <${process.env.EMAIL_USER}>`,
     to: email,
-    subject: 'Your Booking is Accepted! ðŸ§µâœ¨',
+    subject: 'Your Booking is Accepted! 🧵✨',
     html: `
     <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 12px; overflow: hidden; background-color: #ffffff;">
         <div style="background-color: #2D3436; padding: 30px; text-align: center;">
             ${fs.existsSync(logoPath) ? '<img src="cid:logo" alt="Tailor Arena" style="max-width: 140px;">' : '<h1 style="color: #fff; margin: 0;">TAILOR ARENA</h1>'}
         </div>
         <div style="padding: 40px; color: #2D3436; text-align: center;">
-            <div style="font-size: 50px; margin-bottom: 20px;">ðŸŽ‰</div>
+            <div style="font-size: 50px; margin-bottom: 20px;">🎉</div>
             <h2 style="margin-top: 0; font-size: 24px; color: #2D3436;">Great news, ${name}!</h2>
             <p style="color: #636E72; font-size: 16px; line-height: 1.6;">Your booking with <strong>${tailorName}</strong> has been <strong>ACCEPTED</strong>. The tailor is ready for your visit!</p>
             
@@ -222,7 +224,7 @@ exports.sendRejectionEmail = async (email, name, tailorName, reason) => {
   });
 };
 
-exports.sendCompletionEmail = async (email, name, tailorName, dressType, amount = 0, baseAmountPaid = 500, bookingId) => {
+exports.sendCompletionEmail = async (email, name, tailorName, dressType, amount = 0, baseAmountPaid = 0, bookingId) => {
   const transporter = nodemailer.createTransport({
     service: 'gmail',
     auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS },
@@ -234,20 +236,21 @@ exports.sendCompletionEmail = async (email, name, tailorName, dressType, amount 
     attachments.push({ filename: 'logo.jpeg', path: logoPath, cid: 'logo' });
   }
 
-  const remainingAmount = amount > baseAmountPaid ? amount - baseAmountPaid : 0;
+  const paidBase = Math.min(baseAmountPaid || 0, amount || 0);
+  const remainingAmount = Math.max(0, (amount || 0) - paidBase);
   const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
 
   await transporter.sendMail({
     from: `"Tailor Arena" <${process.env.EMAIL_USER}>`,
     to: email,
-    subject: 'Your Order is Ready! ðŸ‘—âœ¨',
+    subject: 'Your Order is Ready! 👗✨',
     html: `
     <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 12px; overflow: hidden; background-color: #ffffff;">
         <div style="background-color: #2D3436; padding: 30px; text-align: center;">
             ${fs.existsSync(logoPath) ? '<img src="cid:logo" alt="Tailor Arena" style="max-width: 140px;">' : '<h1 style="color: #fff; margin: 0;">TAILOR ARENA</h1>'}
         </div>
         <div style="padding: 40px; color: #2D3436; text-align: center;">
-            <div style="font-size: 50px; margin-bottom: 20px;">ðŸ‘—</div>
+            <div style="font-size: 50px; margin-bottom: 20px;">👗</div>
             <h2 style="margin-top: 0; font-size: 24px;">Great news, ${name}!</h2>
             <p style="color: #636E72; font-size: 16px; line-height: 1.6;">Your <strong>${dressType}</strong> is successfully completed by <strong>${tailorName}</strong> and is ready for pickup/delivery!</p>
             
@@ -257,15 +260,15 @@ exports.sendCompletionEmail = async (email, name, tailorName, dressType, amount 
                 <hr style="border: 0; border-top: 1px solid #C6F6D5; margin: 15px 0;">
                 <div style="display: flex; justify-content: space-between; font-size: 16px; margin-bottom: 10px;">
                     <span style="color: #2D3436;">Total Order Amount:</span>
-                    <strong style="color: #2D3436;">â‚¹${amount}</strong>
+                    <strong style="color: #2D3436;">₹${amount}</strong>
                 </div>
                 <div style="display: flex; justify-content: space-between; font-size: 16px; margin-bottom: 10px;">
                     <span style="color: #2D3436;">Base Amount Paid:</span>
-                    <strong style="color: #48BB78;">â‚¹${baseAmountPaid}</strong>
+                    <strong style="color: #48BB78;">₹${paidBase}</strong>
                 </div>
                 <div style="display: flex; justify-content: space-between; font-size: 18px; font-weight: bold; margin-top: 15px; padding-top: 15px; border-top: 2px dashed #C6F6D5;">
                     <span style="color: #E53E3E;">Remaining Balance:</span>
-                    <strong style="color: #E53E3E;">â‚¹${remainingAmount}</strong>
+                    <strong style="color: #E53E3E;">₹${remainingAmount}</strong>
                 </div>
             </div>
 
@@ -289,49 +292,62 @@ exports.sendCompletionEmail = async (email, name, tailorName, dressType, amount 
   });
 };
 
-exports.sendDelayEmail = async (email, name, tailorName, newDate) => {
-  const transporter = nodemailer.createTransport({
-    service: 'gmail',
-    auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS },
-  });
+// Unified delay email supporting both (email, name, tailorName, newDate)
+// and (email, name, dressType, tailorName, reason, expectedDate, delayCount)
+exports.sendDelayEmail = async (email, name, arg3, arg4, reason, expectedDate, delayCount) => {
+  try {
+    const transporter = nodemailer.createTransport({
+      service: 'gmail',
+      auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS },
+    });
 
-  const logoPath = path.join(__dirname, '../../public/logo.jpeg');
-  let attachments = [];
-  if (fs.existsSync(logoPath)) {
-    attachments.push({ filename: 'logo.jpeg', path: logoPath, cid: 'logo' });
+    const logoPath = path.join(__dirname, '../../public/logo.jpeg');
+    let attachments = [];
+    if (fs.existsSync(logoPath)) {
+      attachments.push({ filename: 'logo.jpeg', path: logoPath, cid: 'logo' });
+    }
+
+    const isDetailed = expectedDate !== undefined || reason !== undefined;
+    const tailorName = isDetailed ? (arg4 || 'Your Tailor') : (arg3 || 'Your Tailor');
+    const dressType = isDetailed ? arg3 : null;
+    const targetDate = isDetailed ? expectedDate : arg4;
+
+    await transporter.sendMail({
+      from: `"Tailor Arena" <${process.env.EMAIL_USER}>`,
+      to: email,
+      subject: isDetailed ? 'Update regarding your order delivery 🕒' : 'Apology: Your Order Delivery is Rescheduled 🧵🙏',
+      html: `
+      <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 12px; overflow: hidden; background-color: #ffffff;">
+          <div style="background-color: #2D3436; padding: 30px; text-align: center;">
+              ${fs.existsSync(logoPath) ? '<img src="cid:logo" alt="Tailor Arena" style="max-width: 140px;">' : '<h1 style="color: #fff; margin: 0;">TAILOR ARENA</h1>'}
+          </div>
+          <div style="padding: 40px; color: #2D3436;">
+              <h2 style="margin-top: 0; font-size: 22px;">Hello ${name},</h2>
+              <p style="color: #636E72; font-size: 16px; line-height: 1.6;">
+                ${dressType
+                  ? `Your tailor, <strong>${tailorName}</strong>, has updated the handover date for your <strong>${dressType}</strong>.`
+                  : `We sincerely apologize, but <strong>${tailorName}</strong> needs a little more time to perfect your order. Quality is our priority, and we want to ensure everything is perfect.`}
+              </p>
+              ${reason ? `<p style="color: #636E72; font-size: 15px;"><strong>Reason for delay:</strong> ${reason}</p>` : ''}
+              <div style="background-color: #FFFBEB; padding: 25px; border-radius: 12px; margin: 30px 0; border: 1px solid #D97706; text-align: center;">
+                  <h3 style="color: #D97706; margin-top: 0; font-size: 18px;">New Expected Completion</h3>
+                  <p style="margin: 10px 0; font-size: 20px; font-weight: bold; color: #D97706;">${new Date(targetDate).toDateString()}</p>
+              </div>
+              ${delayCount !== undefined ? `<p style="font-size: 0.85em; color: #7f8c8d; text-align: center;">Disclaimer: This delay process is only allowed 3 times per order. (Current delays: ${delayCount}/3)</p>` : ''}
+              <div style="text-align: center; margin-top: 40px;">
+                  <a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}/customer" style="background-color: #2D3436; color: white; padding: 14px 30px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Check Status</a>
+              </div>
+          </div>
+          <div style="background-color: #F1F2F6; padding: 25px; text-align: center; color: #B2BEC3; font-size: 12px;">
+              <p style="margin: 0;">&copy; 2026 Tailor Arena. All rights reserved.</p>
+          </div>
+      </div>
+      `,
+      attachments
+    });
+  } catch (error) {
+    console.error('Error sending delay email:', error);
   }
-
-  await transporter.sendMail({
-    from: `"Tailor Arena" <${process.env.EMAIL_USER}>`,
-    to: email,
-    subject: 'Apology: Your Order Delivery is Rescheduled ðŸ§µðŸ™',
-    html: `
-    <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 12px; overflow: hidden; background-color: #ffffff;">
-        <div style="background-color: #2D3436; padding: 30px; text-align: center;">
-            ${fs.existsSync(logoPath) ? '<img src="cid:logo" alt="Tailor Arena" style="max-width: 140px;">' : '<h1 style="color: #fff; margin: 0;">TAILOR ARENA</h1>'}
-        </div>
-        <div style="padding: 40px; color: #2D3436;">
-            <h2 style="margin-top: 0; font-size: 22px;">Hello ${name},</h2>
-            <p style="color: #636E72; font-size: 16px; line-height: 1.6;">We sincerely apologize, but <strong>${tailorName}</strong> needs a little more time to perfect your order. Quality is our priority, and we want to ensure everything is perfect.</p>
-            
-            <div style="background-color: #FFFBEB; padding: 25px; border-radius: 12px; margin: 30px 0; border: 1px solid #D97706; text-align: center;">
-                <h3 style="color: #D97706; margin-top: 0; font-size: 18px;">New Expected Completion</h3>
-                <p style="margin: 10px 0; font-size: 20px; font-weight: bold; color: #D97706;">${new Date(newDate).toDateString()}</p>
-            </div>
-
-            <p style="color: #636E72; font-size: 14px; line-height: 1.6;">Thank you for your patience and understanding. We are working hard to get your outfit ready!</p>
-
-            <div style="text-align: center; margin-top: 40px;">
-                <a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}/customer" style="background-color: #2D3436; color: white; padding: 14px 30px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Check Status</a>
-            </div>
-        </div>
-        <div style="background-color: #F1F2F6; padding: 25px; text-align: center; color: #B2BEC3; font-size: 12px;">
-            <p style="margin: 0;">&copy; 2026 Tailor Arena. All rights reserved.</p>
-        </div>
-    </div>
-    `,
-    attachments: attachments
-  });
 };
 
 exports.sendStartWorkEmail = async (email, name, tailorName, dressType, tailorId, bookingId) => {
@@ -349,14 +365,14 @@ exports.sendStartWorkEmail = async (email, name, tailorName, dressType, tailorId
   await transporter.sendMail({
     from: `"Tailor Arena" <${process.env.EMAIL_USER}>`,
     to: email,
-    subject: 'Good News: Work Started Early! ðŸª¡âœ¨',
+    subject: 'Good News: Work Started Early! 🪡✨',
     html: `
     <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 12px; overflow: hidden; background-color: #ffffff;">
         <div style="background-color: #2D3436; padding: 30px; text-align: center;">
             ${fs.existsSync(logoPath) ? '<img src="cid:logo" alt="Tailor Arena" style="max-width: 140px;">' : '<h1 style="color: #fff; margin: 0;">TAILOR ARENA</h1>'}
         </div>
         <div style="padding: 40px; color: #2D3436; text-align: center;">
-            <div style="font-size: 50px; margin-bottom: 20px;">ðŸª¡</div>
+            <div style="font-size: 50px; margin-bottom: 20px;">🪡</div>
             <h2 style="margin-top: 0; font-size: 24px;">Great News, ${name}!</h2>
             <p style="color: #636E72; font-size: 16px; line-height: 1.6;">The tailor <strong>${tailorName}</strong> was free and has decided to <strong>START WORK EARLY</strong> on your <strong>${dressType}</strong>!</p>
             
@@ -393,7 +409,7 @@ exports.sendSlotUpdateEmail = async (email, name, tailorName, date, time) => {
   await transporter.sendMail({
     from: `"Tailor Arena" <${process.env.EMAIL_USER}>`,
     to: email,
-    subject: 'Booking Slot Updated Successfully! ðŸ“…âœ…',
+    subject: 'Booking Slot Updated Successfully! 📅✅',
     html: `
     <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 12px; overflow: hidden; background-color: #ffffff;">
         <div style="background-color: #2D3436; padding: 30px; text-align: center;">
@@ -428,29 +444,37 @@ exports.sendSlotUpdateEmail = async (email, name, tailorName, date, time) => {
 exports.sendSignupOTP = async (req, res) => {
   try {
     const { name, email, password, role } = req.body;
+    if (!name || !email || !password) {
+      return res.status(400).json({ message: 'Name, email, and password are required' });
+    }
+    if (role === 'admin') {
+      return res.status(403).json({ message: 'Cannot register as admin' });
+    }
+    const safeRole = role && ['customer', 'tailor'].includes(role) ? role : 'customer';
+    const normalizedEmail = email.toLowerCase().trim();
 
-    const userExists = await User.findOne({ email });
+    const userExists = await User.findOne({ email: normalizedEmail });
     if (userExists) {
       return res.status(400).json({ message: 'User already exists' });
     }
 
-          const otp = otpGenerator.generate(6, {
-          digits: true,
-          lowerCaseAlphabets: false,
-          upperCaseAlphabets: false,
-          specialChars: false,
-        });
+    const otp = otpGenerator.generate(6, {
+      digits: true,
+      lowerCaseAlphabets: false,
+      upperCaseAlphabets: false,
+      specialChars: false,
+    });
 
-    tempUsers[email] = {
+    tempUsers[normalizedEmail] = {
       name,
-      email,
+      email: normalizedEmail,
       password,
-      role,
+      role: safeRole,
       otp,
       expires: Date.now() + 5 * 60 * 1000,
     };
 
-    await sendOTP(email, otp, name);
+    await sendOTP(normalizedEmail, otp, name);
 
     res.json({ message: 'OTP sent to email' });
 
@@ -496,22 +520,23 @@ exports.verifyTailorOTP = async (req, res) => {
 
 exports.sendHandoverEmail = async (booking) => {
   try {
+    if (!booking?.customer?.email || !booking?.tailor) return;
+
     const transporter = nodemailer.createTransport({
       service: 'gmail',
       auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS }
     });
 
     const email = booking.customer.email;
-    const name = booking.customer.name;
+    const name = booking.customer.name || 'Customer';
     const dressType = booking.dressType;
-    const tailorName = booking.tailor.businessName || 'Tailor Arena';
+    const tailorName = booking.tailor.shopName || 'Tailor Arena';
     
     const { buildInvoicePDF } = require("../utils/pdfGenerator");
-      const PDFDocument = require("pdfkit");
-      const doc = new PDFDocument({ margin: 50 });
-      let buffers = [];
-      doc.on("data", buffers.push.bind(buffers));
-      buildInvoicePDF(booking, doc);
+    const doc = new PDFDocument({ margin: 50 });
+    let buffers = [];
+    doc.on("data", buffers.push.bind(buffers));
+    buildInvoicePDF(booking, doc);
 
     const pdfBuffer = await new Promise((resolve) => {
       doc.on('end', () => resolve(Buffer.concat(buffers)));
@@ -540,43 +565,13 @@ exports.sendHandoverEmail = async (booking) => {
   }
 };
 
-exports.sendDelayEmail = async (email, name, dressType, tailorName, reason, expectedDate, delayCount) => {
-  try {
-    const transporter = nodemailer.createTransport({
-      service: 'gmail',
-      auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS
-      }
-    });
-
-    await transporter.sendMail({
-      from: `"Tailor Arena" <${process.env.EMAIL_USER}>`,
-      to: email,
-      subject: 'Update regarding your order delivery ðŸ•’',
-      html: `
-      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px;">
-        <h2 style="color: #E67E22; text-align: center;">Delivery Delayed</h2>
-        <p>Hi ${name},</p>
-        <p>Your tailor, <strong>${tailorName}</strong>, has updated the handover date for your <strong>${dressType}</strong>.</p>
-        <p><strong>Reason for delay:</strong> ${reason}</p>
-        <p><strong>New Expected Date:</strong> ${new Date(expectedDate).toLocaleDateString()}</p>
-        <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
-        <p style="font-size: 0.85em; color: #7f8c8d; text-align: center;">Disclaimer: This delay process is only allowed 3 times per order. (Current delays: ${delayCount}/3)</p>
-      </div>`
-    });
-  } catch (error) {
-    console.error('Error sending delay email:', error);
-  }
-};
-
-
 // VERIFY OTP & CREATE USER
 exports.verifySignupOTP = async (req, res) => {
   try {
     const { email, otp } = req.body;
+    const normalizedEmail = email ? email.toLowerCase().trim() : '';
 
-    const tempUser = tempUsers[email];
+    const tempUser = tempUsers[normalizedEmail];
 
     if (!tempUser) {
       return res.status(400).json({ message: 'No OTP request found' });
@@ -593,7 +588,7 @@ exports.verifySignupOTP = async (req, res) => {
       role: tempUser.role,
     });
 
-    delete tempUsers[email];
+    delete tempUsers[normalizedEmail];
 
     res.status(201).json({
       _id: user._id,
@@ -608,22 +603,24 @@ exports.verifySignupOTP = async (req, res) => {
   }
 };
 
-
-
 // ================= LOGIN =================
 exports.login = async (req, res) => {
   try {
     const { email, password, deviceId } = req.body;
+    const normalizedEmail = email ? email.toLowerCase().trim() : '';
 
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: normalizedEmail });
 
     if (!user || !(await user.matchPassword(password))) {
       return res.status(401).json({ message: 'Invalid email or password' });
     }
 
     // 2FA Flow
-    const testEmails = ["kowshikgsoc2025@gmail.com", "mohinpramoth@gmail.com", "harinikumar625@gmail.com", "vishnupriyagsoc2025@gmail.com"];
-      if (user.preferences && user.preferences.twoFactorAuth && !testEmails.includes(email)) {
+    const testEmails = (process.env.TEST_BYPASS_2FA_EMAILS || '')
+      .split(',')
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean);
+    if (user.preferences && user.preferences.twoFactorAuth && !testEmails.includes(normalizedEmail)) {
       // Check if device is trusted
       const isTrusted = user.trustedDevices.some(
         d => d.deviceId === deviceId && d.expiresAt > Date.now()
@@ -636,8 +633,7 @@ exports.login = async (req, res) => {
         user.otpExpires = Date.now() + 5 * 60 * 1000;
         await user.save();
         
-        // Use NotificationService in future, for now standard email
-        await sendOTP(email, otp, user.name);
+        await sendOTP(normalizedEmail, otp, user.name);
 
         return res.json({ 
           require2FA: true, 
@@ -645,10 +641,6 @@ exports.login = async (req, res) => {
           message: 'OTP sent for Two-Factor Authentication' 
         });
       }
-    }
-    if (email === 'tailors@1234567890' && user.role !== 'admin') {
-      user.role = 'admin';
-      await user.save();
     }
 
     let extraData = {};
@@ -684,8 +676,9 @@ exports.login = async (req, res) => {
 exports.verify2FALogin = async (req, res) => {
   try {
     const { email, otp, deviceId, trustDevice } = req.body;
+    const normalizedEmail = email ? email.toLowerCase().trim() : '';
 
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: normalizedEmail });
     if (!user || user.otp !== otp || user.otpExpires < Date.now()) {
       return res.status(400).json({ message: 'Invalid or expired OTP' });
     }
@@ -740,12 +733,13 @@ exports.updatePreferences = async (req, res) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    const { emailNotifications, smsReminders, twoFactorAuth } = req.body;
+    const { emailNotifications, smsReminders, twoFactorAuth, whatsappUpdates } = req.body;
 
     if (!user.preferences) user.preferences = {};
     if (emailNotifications !== undefined) user.preferences.emailNotifications = emailNotifications;
     if (smsReminders !== undefined) user.preferences.smsReminders = smsReminders;
     if (twoFactorAuth !== undefined) user.preferences.twoFactorAuth = twoFactorAuth;
+    if (whatsappUpdates !== undefined) user.preferences.whatsappUpdates = whatsappUpdates;
 
     await user.save();
     res.json({ message: 'Preferences updated successfully', preferences: user.preferences });
@@ -754,34 +748,34 @@ exports.updatePreferences = async (req, res) => {
   }
 };
 
-
-
 // ================= FORGOT PASSWORD (OTP) =================
 
 // SEND OTP
 exports.forgotPassword = async (req, res) => {
   try {
     const { email } = req.body;
+    const normalizedEmail = email ? email.toLowerCase().trim() : '';
 
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: normalizedEmail });
 
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
 
-          const otp = otpGenerator.generate(6, {
-        digits: true,
-        lowerCaseAlphabets: false,
-        upperCaseAlphabets: false,
-        specialChars: false,
-      });
+    const otp = otpGenerator.generate(6, {
+      digits: true,
+      lowerCaseAlphabets: false,
+      upperCaseAlphabets: false,
+      specialChars: false,
+    });
 
     user.otp = otp;
     user.otpExpires = Date.now() + 5 * 60 * 1000;
+    user.resetOtpVerified = false;
 
     await user.save();
 
-    await sendOTP(email, otp, user.name);
+    await sendOTP(normalizedEmail, otp, user.name);
 
     res.json({ message: 'OTP sent to your email' });
 
@@ -790,17 +784,20 @@ exports.forgotPassword = async (req, res) => {
   }
 };
 
-
 // VERIFY RESET OTP
 exports.verifyResetOTP = async (req, res) => {
   try {
     const { email, otp } = req.body;
+    const normalizedEmail = email ? email.toLowerCase().trim() : '';
 
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: normalizedEmail });
 
     if (!user || user.otp !== otp || user.otpExpires < Date.now()) {
       return res.status(400).json({ message: 'Invalid or expired OTP' });
     }
+
+    user.resetOtpVerified = true;
+    await user.save();
 
     res.json({ message: 'OTP verified' });
 
@@ -809,21 +806,30 @@ exports.verifyResetOTP = async (req, res) => {
   }
 };
 
-
 // RESET PASSWORD
 exports.resetPassword = async (req, res) => {
   try {
     const { email, newPassword } = req.body;
+    const normalizedEmail = email ? email.toLowerCase().trim() : '';
 
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: normalizedEmail });
 
     if (!user) {
       return res.status(400).json({ message: 'User not found' });
     }
 
+    if (!user.resetOtpVerified || !user.otpExpires || user.otpExpires < Date.now()) {
+      return res.status(400).json({ message: 'Please verify your reset OTP first' });
+    }
+
+    if (!newPassword || newPassword.length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters' });
+    }
+
     user.password = newPassword; // auto hashed
     user.otp = undefined;
     user.otpExpires = undefined;
+    user.resetOtpVerified = false;
 
     await user.save();
 
@@ -834,8 +840,6 @@ exports.resetPassword = async (req, res) => {
   }
 };
 
-
-
 // ================= PROFILE =================
 exports.getMe = async (req, res) => {
   try {
@@ -845,8 +849,6 @@ exports.getMe = async (req, res) => {
     res.status(500).json({ message: error.message });
   }
 };
-
-
 
 // ================= UPDATE PROFILE =================
 exports.updateProfile = async (req, res) => {
@@ -867,11 +869,12 @@ exports.updateProfile = async (req, res) => {
     }
 
     if (email && email !== user.email) {
-      const emailExists = await User.findOne({ email });
+      const normalizedEmail = email.toLowerCase().trim();
+      const emailExists = await User.findOne({ email: normalizedEmail });
       if (emailExists) {
         return res.status(400).json({ message: 'Email already in use' });
       }
-      user.email = email;
+      user.email = normalizedEmail;
     }
 
     await user.save();
@@ -893,8 +896,6 @@ exports.updateProfile = async (req, res) => {
   }
 };
 
-
-
 // ================= PROFILE PIC =================
 exports.uploadProfilePic = async (req, res) => {
   try {
@@ -903,8 +904,11 @@ exports.uploadProfilePic = async (req, res) => {
     }
 
     const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
 
-    user.profilePic = req.file.path;
+    user.profilePic = normalizeUploadPath(req.file.path);
 
     await user.save();
 
@@ -925,9 +929,6 @@ exports.uploadProfilePic = async (req, res) => {
 // ================= SAVE LOCATION =================
 exports.saveLocation = async (req, res) => {
   try {
-    console.log("BODY:", req.body);   // debug
-    console.log("USER:", req.user);   // debug
-
     const user = await User.findById(req.user._id);
 
     if (!user) {
@@ -948,7 +949,6 @@ exports.saveLocation = async (req, res) => {
     res.json({ message: "Location saved successfully" });
 
   } catch (error) {
-    console.log("ERROR:", error);
     res.status(500).json({ message: error.message });
   }
 };
@@ -985,13 +985,12 @@ exports.sendPaymentFailedEmail = async (email, name, orderId, method, reason, am
     }
 
     const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
-    // Clean up order ID for display
     const displayOrderId = orderId ? orderId.toString().slice(-6).toUpperCase() : 'UNKNOWN';
 
     await transporter.sendMail({
       from: `"Tailor Arena" <${process.env.EMAIL_USER}>`,
       to: email,
-      subject: 'Payment Failed - Action Required âš ï¸',
+      subject: 'Payment Failed - Action Required ⚠️',
       html: `
       <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 12px; overflow: hidden; background-color: #ffffff;">
           <div style="background-color: #2D3436; padding: 30px; text-align: center;">
@@ -1027,5 +1026,127 @@ exports.sendPaymentFailedEmail = async (email, name, orderId, method, reason, am
   }
 };
 
+// ================= SAVED TAILORS =================
+exports.getSavedTailors = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id).populate({
+      path: 'savedTailors',
+      populate: { path: 'user', select: 'name email profilePic' }
+    });
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    res.json((user.savedTailors || []).filter(Boolean));
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
 
+exports.toggleSavedTailor = async (req, res) => {
+  try {
+    const { tailorId } = req.params;
+    const tailor = await TailorProfile.findById(tailorId);
+    if (!tailor) {
+      return res.status(404).json({ message: 'Tailor not found' });
+    }
 
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ message: 'User not found' });
+
+    if (!Array.isArray(user.savedTailors)) user.savedTailors = [];
+    const idx = user.savedTailors.findIndex((id) => id.toString() === tailorId);
+    let saved = false;
+    if (idx !== -1) {
+      user.savedTailors.splice(idx, 1);
+      saved = false;
+    } else {
+      user.savedTailors.push(tailor._id);
+      saved = true;
+    }
+
+    await user.save();
+    res.json({ saved, savedTailors: user.savedTailors });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// ================= SAVED MEASUREMENTS =================
+exports.getMeasurements = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id).select('savedMeasurements');
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    res.json(user.savedMeasurements || []);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+exports.addMeasurement = async (req, res) => {
+  try {
+    const { label, type, garment, notes, values } = req.body;
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ message: 'User not found' });
+
+    if (!Array.isArray(user.savedMeasurements)) user.savedMeasurements = [];
+    user.savedMeasurements.push({
+      label: label || garment || type || 'Custom',
+      type: type || garment || label || 'Custom',
+      notes: notes || '',
+      values: values || {},
+      updatedAt: new Date()
+    });
+
+    await user.save();
+    const created = user.savedMeasurements[user.savedMeasurements.length - 1];
+    res.status(201).json(created);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+exports.updateMeasurement = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { label, type, garment, notes, values } = req.body;
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ message: 'User not found' });
+
+    const measurement = user.savedMeasurements.id(id);
+    if (!measurement) {
+      return res.status(404).json({ message: 'Measurement not found' });
+    }
+
+    if (label !== undefined || garment !== undefined) {
+      measurement.label = label !== undefined ? label : garment;
+    }
+    if (type !== undefined || garment !== undefined) {
+      measurement.type = type !== undefined ? type : garment;
+    }
+    if (notes !== undefined) measurement.notes = notes;
+    if (values !== undefined) measurement.values = values;
+    measurement.updatedAt = new Date();
+
+    await user.save();
+    res.json(measurement);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+exports.deleteMeasurement = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ message: 'User not found' });
+
+    const measurement = user.savedMeasurements.id(id);
+    if (!measurement) {
+      return res.status(404).json({ message: 'Measurement not found' });
+    }
+
+    measurement.deleteOne();
+    await user.save();
+    res.json({ message: 'Measurement deleted', id });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};

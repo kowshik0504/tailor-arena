@@ -26,9 +26,8 @@ function HistoryPage() {
     try {
       setLoading(true);
       const res = await api.get('/bookings/tailor');
-      // Filter for completed or cancelled orders
-      const historyOrders = res.data.filter((b: any) => 
-        b.status === "completed" || b.status === "cancelled"
+      const historyOrders = (res.data || []).filter((b: any) => 
+        b.status === "completed" || b.status === "handed_over" || b.status === "cancelled"
       );
       setOrders(historyOrders);
     } catch (err) {
@@ -107,8 +106,8 @@ function HistoryPage() {
                       </div>
                     </td>
                     <td className="px-6 py-4">
-                      <Badge className={`rounded-full border-0 ${order.status === 'completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
-                        {order.status === 'completed' ? 'Completed' : 'Cancelled'}
+                      <Badge className={`rounded-full border-0 ${order.status === 'cancelled' ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                        {order.status === 'handed_over' ? 'Handed Over' : order.status === 'completed' ? 'Completed' : 'Cancelled'}
                       </Badge>
                     </td>
                     <td className="px-6 py-4">

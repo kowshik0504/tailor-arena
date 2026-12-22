@@ -18,9 +18,25 @@ type Appt = {
   customer: string;
   service: string;
   garment: string;
-  status: "Confirmed" | "Pending" | "Completed";
+  status: string;
   icon: React.ComponentType<{ className?: string }>;
   tint: string;
+};
+
+const formatApptStatus = (raw?: string): string => {
+  const s = (raw || "").toLowerCase();
+  switch (s) {
+    case "confirmed": return "Confirmed";
+    case "acknowledged": return "Acknowledged";
+    case "pending": return "Pending";
+    case "in-progress": return "In Progress";
+    case "hold": return "On Hold";
+    case "delayed": return "Delayed";
+    case "completed": return "Completed";
+    case "handed_over": return "Handed Over";
+    case "cancelled": return "Cancelled";
+    default: return raw || "Pending";
+  }
 };
 
 // Moved workQueue into component state
@@ -85,7 +101,7 @@ function Appointments() {
             customer: b.customer?.name || "Customer",
             service: b.dressType,
             garment: b.workType,
-            status: b.status === "confirmed" ? "Confirmed" : b.status === "pending" ? "Pending" : "Completed",
+            status: formatApptStatus(b.status),
             icon,
             tint
           } as Appt;
@@ -147,7 +163,7 @@ function Appointments() {
         customer: b.customer?.name || "Customer",
         service: b.dressType,
         garment: b.workType,
-        status: b.status === "confirmed" ? "Confirmed" : b.status === "pending" ? "Pending" : "Completed",
+        status: formatApptStatus(b.status),
         icon,
         tint
       } as Appt;
@@ -354,8 +370,8 @@ function Appointments() {
                   </td>
                 </tr>
               ) : (
-                tomorrow.map((a) => (
-                  <tr key={a.time} className="border-t border-gold/40 hover:bg-secondary/40 transition">
+                tomorrow.map((a, idx) => (
+                  <tr key={`${a.time}-${idx}`} className="border-t border-gold/40 hover:bg-secondary/40 transition">
                     <td className="px-4 py-3 font-display text-navy">{a.time}</td>
                     <td className="px-4 py-3 font-medium">{a.customer}</td>
                     <td className="px-4 py-3 text-muted-foreground flex items-center gap-2">

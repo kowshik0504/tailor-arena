@@ -41,6 +41,10 @@ function Signup() {
     }
   };
 
+  const handleResendOtp = async () => {
+    await sendOtp(name, email, password, role);
+  };
+
   return step === "form" ? (
     <SignupForm 
       role={role} setRole={setRole} 
@@ -52,7 +56,7 @@ function Signup() {
       onSend={handleSendOtp} 
     />
   ) : (
-    <OtpStep role={role} email={email} onBack={() => setStep("form")} />
+    <OtpStep role={role} email={email} onBack={() => setStep("form")} onResend={handleResendOtp} />
   );
 }
 
@@ -128,11 +132,12 @@ function SignupForm({
   );
 }
 
-function OtpStep({ role, email, onBack }: { role: Role; email: string; onBack: () => void }) {
+function OtpStep({ role, email, onBack, onResend }: { role: Role; email: string; onBack: () => void; onResend: () => Promise<void> }) {
   const [code, setCode] = useState<string[]>(["", "", "", "", "", ""]);
   const [seconds, setSeconds] = useState(45);
   const [verified, setVerified] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
   const navigate = useNavigate();
   const { verifyOtp } = useAuth();
@@ -213,7 +218,24 @@ function OtpStep({ role, email, onBack }: { role: Role; email: string; onBack: (
             {seconds > 0 ? (
               <span>Resend in <span className="text-gold">0:{seconds.toString().padStart(2, "0")}</span></span>
             ) : (
-              <button onClick={() => setSeconds(45)} className="text-gold hover:underline">Resend code</button>
+              <button
+                type="button"
+                disabled={resending}
+                onClick={async () => {
+                  setResending(true);
+                  try {
+                    await onResend();
+                    setSeconds(45);
+                  } catch {
+                    alert("Failed to resend OTP. Please try again.");
+                  } finally {
+                    setResending(false);
+                  }
+                }}
+                className="text-gold hover:underline disabled:opacity-50"
+              >
+                {resending ? "Sending..." : "Resend code"}
+              </button>
             )}
           </div>
         </div>

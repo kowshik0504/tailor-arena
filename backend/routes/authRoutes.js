@@ -14,7 +14,13 @@ const {
   saveLocation,
   checkRole,
   verify2FALogin,
-  updatePreferences
+  updatePreferences,
+  getSavedTailors,
+  toggleSavedTailor,
+  getMeasurements,
+  addMeasurement,
+  updateMeasurement,
+  deleteMeasurement
 } = require('../controllers/authController');
 
 
@@ -48,6 +54,14 @@ router.put('/profile', protect, updateProfile);
 router.post('/upload-profile-pic', protect, upload.single('profilePic'), uploadProfilePic);
 router.post('/location', protect, saveLocation);
 router.put('/preferences', protect, updatePreferences);
+
+// SAVED TAILORS & MEASUREMENTS
+router.get('/saved-tailors', protect, getSavedTailors);
+router.post('/saved-tailors/:tailorId', protect, toggleSavedTailor);
+router.get('/measurements', protect, getMeasurements);
+router.post('/measurements', protect, addMeasurement);
+router.put('/measurements/:id', protect, updateMeasurement);
+router.delete('/measurements/:id', protect, deleteMeasurement);
 
 
 module.exports = router;

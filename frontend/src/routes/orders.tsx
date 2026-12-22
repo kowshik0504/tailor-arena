@@ -10,9 +10,9 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
 import {
-  Plus, Clock, MoreHorizontal, Send, Image as ImageIcon, User, Ruler, Sparkles, Filter
+  Plus, Clock, MoreHorizontal, Send, Image as ImageIcon, User, Ruler, Sparkles, Filter, ExternalLink, Loader2, AlertCircle
 } from "lucide-react";
-import api from "@/lib/api";
+import api, { assetUrl } from "@/lib/api";
 
 export const Route = createFileRoute("/orders")({ component: Orders });
 
@@ -27,6 +27,7 @@ type ChatMsg = {
 
 type Order = {
   id: string;
+  orderId?: string;
   customer: string;
   phone: string;
   garment: string;
@@ -58,6 +59,8 @@ function Orders() {
   const navigate = useNavigate();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [filterMode, setFilterMode] = useState<"All" | "VIP" | "Bridal" | "Menswear">("All");
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
@@ -84,6 +87,7 @@ function Orders() {
   const fetchOrders = async () => {
     try {
       setLoading(true);
+      setFetchError("");
       const { data } = await api.get('/bookings/tailor');
       
       const now = Date.now();
@@ -115,7 +119,7 @@ function Orders() {
           phone: b.customer?.phone || "Not provided",
           garment: b.dressType || "Garment",
           design: b.notes || "",
-          designImg: b.designImg || "https://images.unsplash.com/photo-1558769132-cb1aea458c5e?w=400&q=80",
+          designImg: b.designImg || "",
           due: new Date(b.date).toLocaleDateString(),
           priority: b.priority || "Normal",
           status,
@@ -124,16 +128,16 @@ function Orders() {
         };
       });
       setOrders(mapped);
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to fetch orders", err);
+      setFetchError(err?.response?.data?.message || "Failed to load orders.");
     } finally {
       setLoading(false);
     }
   };
 
-  const setStatus = (id: string, s: Status) => {
-    // We would normally fire an api call here. For now update state.
-    setOrders((p) => p.map((o) => (o.id === id ? { ...o, status: s } : o)));
+  const setStatus = async (id: string, s: Status) => {
+    await moveTo(id, s);
   };
 
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -144,20 +148,29 @@ function Orders() {
   const active = orders.find((o) => o.id === activeId) || null;
 
   const moveTo = async (id: string, status: Status) => {
+    setActionError("");
     setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status } : o)));
     try {
       let endpoint = '';
+      let payload: any = undefined;
       if (status === 'Accepted') endpoint = `/bookings/${id}/accept`;
-      else if (status === 'Rejected') endpoint = `/bookings/${id}/reject`;
-      else if (status === 'Changes Requested') endpoint = `/bookings/${id}/hold`;
+      else if (status === 'Rejected') {
+        endpoint = `/bookings/${id}/reject`;
+        payload = { reason: "Rejected by tailor" };
+      }
+      else if (status === 'Changes Requested') {
+        endpoint = `/bookings/${id}/hold`;
+        payload = { changesComment: "Changes requested by tailor" };
+      }
       else if (status === 'In Stitching') endpoint = `/bookings/${id}/start-work`;
       else if (status === 'Completed') endpoint = `/bookings/${id}/complete`;
       
       if (endpoint && !id.startsWith('TA-')) {
-        await api.put(endpoint);
+        await api.put(endpoint, payload);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to update status", err);
+      setActionError(err?.response?.data?.message || "Failed to update order status.");
       fetchOrders(); // Revert on failure
     }
   };
@@ -213,6 +226,30 @@ function Orders() {
         </Button>
       </div>
 
+      {actionError && (
+        <Card className="p-4 border-rose-300 bg-rose-50 text-rose-700 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2 text-sm">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{actionError}</span>
+          </div>
+          <Button size="sm" variant="ghost" onClick={() => setActionError("")}>Dismiss</Button>
+        </Card>
+      )}
+
+      {loading ? (
+        <div className="py-20 flex flex-col items-center justify-center text-mocha gap-2">
+          <Loader2 className="h-7 w-7 animate-spin text-gold" />
+          <p className="text-sm">Loading orders board...</p>
+        </div>
+      ) : fetchError ? (
+        <Card className="p-6 border-rose-300 bg-rose-50 text-rose-700 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2 text-sm">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{fetchError}</span>
+          </div>
+          <Button size="sm" variant="outline" onClick={fetchOrders}>Retry</Button>
+        </Card>
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4">
         {columnsDef.map((col) => {
           const priorityWeight: Record<string, number> = { VIP: 3, High: 2, Normal: 1 };
@@ -297,14 +334,14 @@ function Orders() {
                       }
                       setDragId(item.id);
                     }}
-                    onClick={() => navigate({ to: `/order/${item.id}` })}
+                    onClick={() => setActiveId(item.id)}
                     className={`p-4 border-gold/60 shadow-luxe transition-all ${isCompleted ? 'cursor-pointer hover:shadow-md' : 'hover:shadow-glow hover:-translate-y-0.5 cursor-grab active:cursor-grabbing'}`}
                   >
                     <div className="flex items-start justify-between">
                       <Badge className={`rounded-full text-[10px] uppercase tracking-wider ${priorityTint[item.priority]}`}>
                         {item.priority}
                       </Badge>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5">
                         {item.status === 'Pending' && (
                           <Button size="sm" className="h-6 px-2 text-[10px] rounded-full bg-foreground text-background hover:bg-foreground/90" onClick={(e) => { e.stopPropagation(); moveTo(item.id, 'Accepted'); }}>
                             Accept
@@ -314,6 +351,16 @@ function Orders() {
                           <Button size="sm" className="h-6 px-2 text-[10px] rounded-full bg-foreground text-background hover:bg-foreground/90" onClick={(e) => { e.stopPropagation(); moveTo(item.id, 'In Stitching'); }}>
                             Stitching
                           </Button>
+                        )}
+                        {!item.id.startsWith('TA-') && (
+                          <button
+                            type="button"
+                            title="Open full order page"
+                            onClick={(e) => { e.stopPropagation(); navigate({ to: "/order/$id", params: { id: item.id } }); }}
+                            className="h-6 w-6 rounded-full hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-navy transition"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </button>
                         )}
                         <MoreHorizontal className="h-4 w-4 text-muted-foreground" />
                       </div>
@@ -340,9 +387,10 @@ function Orders() {
           );
         })}
       </div>
+      )}
 
       <p className="text-[11px] text-muted-foreground text-center">
-        Tip — drag a card across columns to update its status. Tap a card to open chat with the customer.
+        Tip — drag a card across columns to update its status. Tap a card for quick view or the link icon for the full order page.
       </p>
 
       {/* Create dialog */}
@@ -377,7 +425,12 @@ function Orders() {
             <OrderDetail
               order={active}
               onSend={(m) => sendMessage(active.id, m)}
-              onStatus={(s) => moveTo(active.id, s)}
+              onStatus={(s) => setStatus(active.id, s)}
+              onOpenFullPage={() => {
+                const id = active.id;
+                setActiveId(null);
+                navigate({ to: "/order/$id", params: { id } });
+              }}
             />
           )}
         </SheetContent>
@@ -459,11 +512,12 @@ function Orders() {
 }
 
 function OrderDetail({
-  order, onSend, onStatus,
+  order, onSend, onStatus, onOpenFullPage,
 }: {
   order: Order;
   onSend: (m: ChatMsg) => void;
   onStatus: (s: Status) => void;
+  onOpenFullPage: () => void;
 }) {
   const [tab, setTab] = useState<"details" | "chat">("details");
   const [text, setText] = useState("");
@@ -494,7 +548,14 @@ function OrderDetail({
             <SheetTitle className="font-display text-2xl">{order.garment}</SheetTitle>
             <p className="text-xs text-muted-foreground mt-1">{order.id} · {order.customer}</p>
           </div>
-          <Badge className={`rounded-full ${priorityTint[order.priority]}`}>{order.priority}</Badge>
+          <div className="flex items-center gap-2">
+            <Badge className={`rounded-full ${priorityTint[order.priority]}`}>{order.priority}</Badge>
+            {!order.id.startsWith('TA-') && (
+              <Button size="sm" variant="outline" onClick={onOpenFullPage} className="rounded-full h-7 text-xs border-gold/60 gap-1">
+                Full Page <ExternalLink className="h-3 w-3" />
+              </Button>
+            )}
+          </div>
         </div>
         <div className="flex gap-1 mt-3 bg-background/70 rounded-full p-1 w-fit">
           <button onClick={() => setTab("details")}
@@ -537,7 +598,11 @@ function OrderDetail({
               <Sparkles className="h-4 w-4 text-mocha" />
               <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Design reference</p>
             </div>
-            <div className="rounded-xl h-32 shadow-luxe" style={{ background: order.designImg }} />
+            {order.designImg && !order.designImg.includes("linear-gradient") ? (
+              <img src={assetUrl(order.designImg)} alt={order.garment} className="rounded-xl h-36 w-full object-cover shadow-luxe" />
+            ) : (
+              <div className="rounded-xl h-32 shadow-luxe bg-gradient-soft" style={order.designImg ? { background: order.designImg } : undefined} />
+            )}
             <p className="text-sm mt-3">{order.design}</p>
             <p className="text-[11px] text-muted-foreground mt-1">Due {order.due}</p>
           </Card>

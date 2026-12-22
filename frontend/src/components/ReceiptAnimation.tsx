@@ -183,7 +183,7 @@ export function ReceiptAnimation({ data }: { data: any }) {
           <div className="details">
             <div className="row">
               <div><div className="label">TRANSACTION ID</div><div className="value">{data.txId || "TX-9988221"}</div></div>
-              <div className="right"><div className="label">AMOUNT</div><div className="value">Rs. {data.amount || "1,499.00"}</div></div>
+              <div className="right"><div className="label">AMOUNT</div><div className="value">Rs. {data.amount || "199.00"}</div></div>
             </div>
             
             <div className="row" style={{ marginTop: "19px" }}>

@@ -32,7 +32,7 @@ const fileFilter = (req, file, cb) => {
   const ext = path.extname(file.originalname).toLowerCase().slice(1);
 
   const pdfFields = ['aadharDoc', 'govtId'];
-  const imageFields = ['machinePhoto', 'profilePic', 'tailorPhoto', 'shopPhoto'];
+  const imageFields = ['machinePhoto', 'profilePic', 'tailorPhoto', 'shopPhoto', 'passportPhoto'];
 
   if (pdfFields.includes(file.fieldname)) {
     if (allowedPDF.test(ext)) {
@@ -56,5 +56,16 @@ const upload = multer({
   fileFilter,
   limits: { fileSize: 10 * 1024 * 1024 }
 });
+
+const normalizeUploadPath = (filePath) => {
+  if (!filePath) return '';
+  const normalized = String(filePath).replace(/\\/g, '/');
+  const idx = normalized.lastIndexOf('/uploads/');
+  if (idx !== -1) return normalized.slice(idx);
+  if (normalized.startsWith('uploads/')) return `/${normalized}`;
+  return normalized.startsWith('/') ? normalized : `/${normalized}`;
+};
+
+upload.normalizeUploadPath = normalizeUploadPath;
 
 module.exports = upload;

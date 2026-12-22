@@ -68,43 +68,49 @@ function Dashboard() {
   const { user } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
+  const [ordersError, setOrdersError] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [earningsHistoryOpen, setEarningsHistoryOpen] = useState(false);
 
-  useEffect(() => {
-    const fetchOrders = async () => {
-      try {
-        const { data } = await api.get('/bookings/tailor');
-        const mapped: Order[] = data.map((b: any) => {
-          let status: OrderStatus = "Pending";
-          if (b.status === "confirmed" || b.status === "acknowledged") status = "Accepted";
-          else if (b.status === "cancelled") status = "Rejected";
-          else if (b.status === "hold") status = "Request Changes";
-          else if (b.status === "in-progress") status = "In Stitching";
-          else if (b.status === "completed") status = "Completed";
+  const fetchOrders = async () => {
+    try {
+      setLoadingOrders(true);
+      setOrdersError("");
+      const { data } = await api.get('/bookings/tailor');
+      const mapped: Order[] = data.map((b: any) => {
+        let status: OrderStatus = "Pending";
+        if (b.status === "confirmed" || b.status === "acknowledged") status = "Accepted";
+        else if (b.status === "cancelled") status = "Rejected";
+        else if (b.status === "hold") status = "Request Changes";
+        else if (b.status === "in-progress") status = "In Stitching";
+        else if (b.status === "completed" || b.status === "handed_over") status = "Completed";
 
-          return {
-            id: b._id,
-            customer: b.customer?.name || "Unknown",
-            dress: b.dressType,
-            garment: b.dressType,
-            delivery: new Date(b.date).toLocaleDateString(),
-            due: new Date(b.date).toLocaleDateString(),
-            priority: b.priority || "Normal",
-            bookedAt: new Date(b.createdAt).toLocaleDateString(),
-            rawDate: b.date,
-            rawCreatedAt: b.createdAt,
-            status,
-            price: b.amount || 0,
-          };
-        });
-        setOrders(mapped);
-      } catch (err) {
-        console.error("Failed to fetch orders", err);
-      } finally {
-        setLoadingOrders(false);
-      }
-    };
+        return {
+          id: b._id,
+          customer: b.customer?.name || "Unknown",
+          dress: b.dressType,
+          garment: b.dressType,
+          delivery: new Date(b.date).toLocaleDateString(),
+          due: new Date(b.date).toLocaleDateString(),
+          priority: b.priority || "Normal",
+          bookedAt: new Date(b.createdAt).toLocaleDateString(),
+          rawDate: b.date,
+          rawCreatedAt: b.createdAt,
+          measurements: Array.isArray(b.measurements) && b.measurements.length > 0 ? "Saved" : "Pending",
+          status,
+          price: b.amount || 0,
+        };
+      });
+      setOrders(mapped);
+    } catch (err: any) {
+      console.error("Failed to fetch orders", err);
+      setOrdersError(err?.response?.data?.message || "Failed to load dashboard orders.");
+    } finally {
+      setLoadingOrders(false);
+    }
+  };
+
+  useEffect(() => {
     fetchOrders();
   }, []);
 
@@ -168,7 +174,7 @@ function Dashboard() {
       d: o.due || o.delivery || "Upcoming",
       n: o.customer,
       g: o.garment || o.dress || "Custom Order",
-      price: "—", // Price not available in local orders currently
+      price: o.price ? `₹${o.price.toLocaleString("en-IN")}` : "—",
       p: o.priority
     }));
 
@@ -360,6 +366,15 @@ function Dashboard() {
       subtitle="Welcome back to Tailor Arena — here's how your atelier is doing."
     >
       {/* Welcome banner */}
+      {ordersError && (
+        <Card className="p-4 border-rose-300 bg-rose-50 text-rose-700 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2 text-sm">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{ordersError}</span>
+          </div>
+          <Button size="sm" variant="outline" onClick={fetchOrders}>Retry</Button>
+        </Card>
+      )}
       <Card className="relative overflow-hidden p-6 lg:p-8 border-0 shadow-navy bg-gradient-navy text-cream">
         <div className="absolute -top-20 -right-10 h-64 w-64 rounded-full bg-gold/20 blur-3xl" />
         <div className="absolute bottom-0 left-0 h-32 w-32 rounded-full bg-gold/10 blur-2xl" />
@@ -428,7 +443,11 @@ function Dashboard() {
           </Link>
         </div>
 
-        {pending.length === 0 ? (
+        {loadingOrders ? (
+          <div className="py-12 text-center text-sm text-muted-foreground">
+            Loading orders...
+          </div>
+        ) : pending.length === 0 ? (
           <div className="py-12 text-center text-sm text-muted-foreground">
             All caught up ✨ no orders pending approval.
           </div>
@@ -460,9 +479,6 @@ function Dashboard() {
               >
                 View History
               </Button>
-              <Badge variant="outline" className="rounded-full border-gold/40 text-navy bg-gold/10">
-                <TrendingUp className="h-3 w-3 mr-1" />+12%
-              </Badge>
             </div>
           </div>
           <div className="h-56">
@@ -554,7 +570,7 @@ function Dashboard() {
           </div>
           <div className="space-y-2">
             {upcomingList.length === 0 ? (
-              <div className="py-8 text-center text-xs text-muted-foreground bg-cream0 rounded-xl">
+              <div className="py-8 text-center text-xs text-muted-foreground bg-cream rounded-xl">
                 No upcoming deliveries.
               </div>
             ) : upcomingList.map((u, idx) => (
@@ -586,11 +602,11 @@ function Dashboard() {
           </div>
           <div className="space-y-2">
             {remindersList.length === 0 ? (
-              <div className="py-8 text-center text-xs text-muted-foreground bg-cream0 rounded-xl">
+              <div className="py-8 text-center text-xs text-muted-foreground bg-cream rounded-xl">
                 All caught up. No reminders!
               </div>
             ) : remindersList.map((r, idx) => (
-              <div key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-cream0">
+              <div key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-cream">
                 <span className={`mt-1.5 h-2 w-2 rounded-full ${r.tint}`} />
                 <div>
                   <p className="text-sm font-medium text-navy">{r.t}</p>

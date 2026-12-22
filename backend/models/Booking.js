@@ -40,7 +40,7 @@ const bookingSchema = new mongoose.Schema({
     default: 'pending'
   },
   amount: { type: Number, required: true },
-  baseAmountPaid: { type: Number, default: 500 },
+  baseAmountPaid: { type: Number, default: 0 },
   cashRequestStatus: {
     type: String,
     enum: ['none', 'pending', 'approved', 'rejected'],

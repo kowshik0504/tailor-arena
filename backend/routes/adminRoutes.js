@@ -3,7 +3,8 @@ const router = express.Router();
 const {
   getPendingTailors, verifyTailor, getChangeRequests,
   approveChangeRequest, rejectChangeRequest, getSystemHealth, verifyAadhar, deleteTailor,
-  getAlerts, resolveAlert
+  getAlerts, resolveAlert,
+  getUsers, getTailors, getCustomers, getOrders, getRevenue, getSettings, updateSettings
 } = require('../controllers/adminController');
 const { protect } = require('../middleware/auth');
 const { roleCheck } = require('../middleware/roleCheck');
@@ -31,6 +32,14 @@ router.get('/system-health', getSystemHealth);
 
 router.put('/withdrawals/:tailorId/:withdrawalId/approve', require('../controllers/adminPayments').approveWithdrawal);
 router.put('/withdrawals/:tailorId/:withdrawalId/reject', require('../controllers/adminPayments').rejectWithdrawal);
+
+router.get('/users', getUsers);
+router.get('/tailors', getTailors);
+router.get('/customers', getCustomers);
+router.get('/orders', getOrders);
+router.get('/revenue', getRevenue);
+router.get('/settings', getSettings);
+router.put('/settings', updateSettings);
 
 module.exports = router;
 

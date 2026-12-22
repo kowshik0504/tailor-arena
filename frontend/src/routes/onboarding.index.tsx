@@ -51,7 +51,7 @@ function Onboarding() {
     localStorage.setItem("onboard_aadharNumber", JSON.stringify(aadharNumber));
   }, [step, workType, shopName, established, address, gstin, contact, aadharNumber]);
 
-  const next = () => setStep((s: number) => Math.min(5, s + 1));
+  const next = () => setStep((s: number) => Math.min(4, s + 1));
   const back = () => setStep((s: number) => Math.max(1, s - 1));
 
   const finish = async () => {
@@ -96,7 +96,7 @@ function Onboarding() {
   return (
     <AuthShell
       title="Tailor Registration"
-      subtitle={`Step ${step} of 5 — let's set up your atelier`}
+      subtitle={`Step ${step} of 4 — let's set up your atelier`}
     >
       <Progress step={step} />
 
@@ -111,7 +111,7 @@ function Onboarding() {
 function Progress({ step }: { step: number }) {
   return (
     <div className="flex items-center gap-2 mb-6">
-      {[1, 2, 3, 4, 5].map((i) => (
+      {[1, 2, 3, 4].map((i) => (
         <div key={i} className="flex-1">
           <div
             className={`h-1.5 rounded-full transition-all ${
@@ -204,7 +204,7 @@ function StepAddress({ address, setAddress, onBack, onNext }: any) {
     navigator.geolocation.getCurrentPosition(
       (position) => {
         const { latitude, longitude } = position.coords;
-        setAddress({ ...address, pin: `${latitude.toFixed(4)}Ã‚Â° N, ${longitude.toFixed(4)}Ã‚Â° E` });
+        setAddress({ ...address, pin: `${latitude.toFixed(4)}° N, ${longitude.toFixed(4)}° E` });
         setIsLocating(false);
       },
       (error) => {
@@ -226,7 +226,7 @@ function StepAddress({ address, setAddress, onBack, onNext }: any) {
         <div className="sm:col-span-2">
            <Floating 
              icon={<MapPin className={`h-4 w-4 ${isLocating ? 'animate-pulse text-emerald-400' : ''}`} />} 
-             label="Location Pin (e.g. 19.0620Ã‚Â° N, 72.8273Ã‚Â° E) - Click icon to auto-detect" 
+             label="Location Pin (e.g. 19.0620° N, 72.8273° E) - Click icon to auto-detect" 
              value={address.pin} 
              onChange={(v: string) => setAddress({...address, pin: v})} 
              onIconClick={handleLocate}

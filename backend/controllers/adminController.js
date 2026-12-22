@@ -1,5 +1,8 @@
 const TailorProfile = require('../models/TailorProfile');
 const User = require('../models/User');
+const Booking = require('../models/Booking');
+const PlatformSetting = require('../models/PlatformSetting');
+const AdminAlert = require('../models/AdminAlert');
 
 const nodemailer = require('nodemailer');
 
@@ -130,6 +133,11 @@ exports.getChangeRequests = async (req, res) => {
       $or: [
         { 'pendingFields.shopName': { $exists: true, $ne: null } },
         { 'pendingFields.address': { $exists: true, $ne: null } },
+        { 'pendingFields.phone': { $exists: true, $ne: null } },
+        { 'pendingFields.shopNumber': { $exists: true, $ne: null } },
+        { 'pendingFields.houseDetails': { $exists: true, $ne: null } },
+        { 'pendingFields.documentUrl': { $exists: true, $ne: null } },
+        { 'pendingFields.reason': { $exists: true, $ne: null } },
         { 'pendingFields.rates': { $exists: true, $ne: null } },
         { 'pendingFields.addons': { $exists: true, $ne: null } }
       ]
@@ -148,13 +156,31 @@ exports.approveChangeRequest = async (req, res) => {
       return res.status(404).json({ message: 'Tailor profile not found' });
     }
 
-    const { pendingFields } = profile;
-    if (!pendingFields) {
+    const pendingFields = profile.pendingFields?.toObject
+      ? profile.pendingFields.toObject()
+      : profile.pendingFields;
+
+    if (!pendingFields || Object.keys(pendingFields).length === 0) {
       return res.status(400).json({ message: 'No pending changes found' });
     }
 
     if (pendingFields.shopName) profile.shopName = pendingFields.shopName;
-    if (pendingFields.address) profile.address = pendingFields.address;
+    if (pendingFields.address) {
+      if (typeof pendingFields.address === 'string') {
+        const currentAddr = profile.address?.toObject ? profile.address.toObject() : (profile.address || {});
+        profile.address = { ...currentAddr, street: pendingFields.address };
+      } else {
+        profile.address = pendingFields.address;
+      }
+    }
+    if (pendingFields.phone) profile.phone = pendingFields.phone;
+    if (pendingFields.shopNumber) profile.shopNumber = pendingFields.shopNumber;
+    if (pendingFields.houseDetails) profile.houseDetails = pendingFields.houseDetails;
+    if (pendingFields.documentUrl) {
+      profile.aadharDocUrl = pendingFields.documentUrl;
+      if (!profile.documents) profile.documents = {};
+      profile.documents.govtId = pendingFields.documentUrl;
+    }
     if (pendingFields.rates) profile.rates = pendingFields.rates;
     if (pendingFields.addons) profile.addons = pendingFields.addons;
 
@@ -214,8 +240,8 @@ exports.deleteTailor = async (req, res) => {
       return res.status(404).json({ message: 'Tailor profile not found' });
     }
 
-    const userId = profile.user._id;
-    const userEmail = profile.user.email;
+    const userId = profile.user?._id;
+    const userEmail = profile.user?.email;
 
     // Delete associated uploads folder if it exists
     const fs = require('fs');
@@ -232,9 +258,10 @@ exports.deleteTailor = async (req, res) => {
     // Delete Tailor Profile
     await TailorProfile.findByIdAndDelete(id);
 
-    // Delete User record
-    const User = require('../models/User');
-    await User.findByIdAndDelete(userId);
+    // Delete User record if present
+    if (userId) {
+      await User.findByIdAndDelete(userId);
+    }
 
     // Optionally delete bookings, but the user requested 'not the bookings' to be deleted.
     // So we leave bookings intact (they will have an orphaned tailor ref).
@@ -246,8 +273,6 @@ exports.deleteTailor = async (req, res) => {
   }
 };
 
-
-const AdminAlert = require('../models/AdminAlert');
 
 exports.getAlerts = async (req, res) => {
   try {
@@ -275,6 +300,287 @@ exports.resolveAlert = async (req, res) => {
     
     await alert.save();
     res.json({ message: 'Alert resolved successfully', alert });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+exports.getUsers = async (req, res) => {
+  try {
+    const { role, search } = req.query;
+    const filter = {};
+    if (role && ['customer', 'tailor', 'admin'].includes(role.toLowerCase())) {
+      filter.role = role.toLowerCase();
+    }
+    if (search) {
+      const regex = new RegExp(search, 'i');
+      filter.$or = [{ name: regex }, { email: regex }];
+    }
+
+    const [users, tailorProfiles, customerBookingCounts, tailorBookingCounts] = await Promise.all([
+      User.find(filter).select('-password').sort({ createdAt: -1 }),
+      TailorProfile.find({}).select('user shopName status paid address'),
+      Booking.aggregate([{ $group: { _id: '$customer', count: { $sum: 1 } } }]),
+      Booking.aggregate([{ $group: { _id: '$tailor', count: { $sum: 1 } } }])
+    ]);
+
+    const tailorMap = new Map(tailorProfiles.map((tp) => [tp.user.toString(), tp]));
+    const custCountMap = new Map(customerBookingCounts.map((c) => [c._id?.toString(), c.count]));
+    const tailorCountMap = new Map(tailorBookingCounts.map((t) => [t._id?.toString(), t.count]));
+
+    const enriched = users.map((u) => {
+      const tp = tailorMap.get(u._id.toString());
+      const bookingCount = u.role === 'tailor' && tp
+        ? (tailorCountMap.get(tp._id.toString()) || 0)
+        : (custCountMap.get(u._id.toString()) || 0);
+
+      return {
+        _id: u._id,
+        name: u.name,
+        email: u.email,
+        phone: u.phone || '',
+        role: u.role,
+        city: tp?.address?.city || u.location?.city || '',
+        shopName: tp?.shopName || '',
+        tailorStatus: tp?.status || null,
+        paid: tp?.paid || false,
+        bookingCount,
+        isProfileComplete: u.isProfileComplete,
+        createdAt: u.createdAt
+      };
+    });
+
+    const total = enriched.length;
+    const tailors = enriched.filter((u) => u.role === 'tailor').length;
+    const customers = enriched.filter((u) => u.role === 'customer').length;
+    const admins = enriched.filter((u) => u.role === 'admin').length;
+
+    res.json({
+      users: enriched,
+      stats: { total, tailors, customers, admins }
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+exports.getTailors = async (req, res) => {
+  try {
+    const [tailors, orderCounts] = await Promise.all([
+      TailorProfile.find({}).populate('user', 'name email phone').sort({ createdAt: -1 }),
+      Booking.aggregate([
+        { $group: { _id: '$tailor', count: { $sum: 1 }, revenue: { $sum: '$amount' } } }
+      ])
+    ]);
+
+    const statsMap = new Map(orderCounts.map((o) => [o._id?.toString(), o]));
+    const enriched = tailors.map((t) => {
+      const obj = t.toObject();
+      const s = statsMap.get(t._id.toString());
+      obj.ordersCount = s?.count || 0;
+      obj.grossRevenue = s?.revenue || 0;
+      return obj;
+    });
+
+    res.json({
+      tailors: enriched,
+      stats: {
+        total: enriched.length,
+        approved: enriched.filter((t) => t.status === 'approved').length,
+        pending: enriched.filter((t) => t.status === 'pending').length,
+        rejected: enriched.filter((t) => t.status === 'rejected').length,
+        changesRequested: enriched.filter((t) => t.status === 'changes_requested').length
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+exports.getCustomers = async (req, res) => {
+  try {
+    const [customers, bookingStats] = await Promise.all([
+      User.find({ role: 'customer' }).select('-password').sort({ createdAt: -1 }),
+      Booking.aggregate([
+        {
+          $group: {
+            _id: '$customer',
+            orderCount: { $sum: 1 },
+            totalSpent: { $sum: { $cond: [{ $ne: ['$status', 'cancelled'] }, '$amount', 0] } },
+            lastOrderAt: { $max: '$createdAt' }
+          }
+        }
+      ])
+    ]);
+
+    const statsMap = new Map(bookingStats.map((b) => [b._id?.toString(), b]));
+    const enriched = customers.map((c) => {
+      const obj = c.toObject();
+      const s = statsMap.get(c._id.toString());
+      obj.orderCount = s?.orderCount || 0;
+      obj.totalSpent = s?.totalSpent || 0;
+      obj.lastOrderAt = s?.lastOrderAt || null;
+      return obj;
+    });
+
+    res.json({
+      customers: enriched,
+      stats: {
+        total: enriched.length,
+        active: enriched.filter((c) => c.orderCount > 0).length
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+exports.getOrders = async (req, res) => {
+  try {
+    const orders = await Booking.find({})
+      .populate('customer', 'name email phone')
+      .populate({
+        path: 'tailor',
+        populate: { path: 'user', select: 'name email' }
+      })
+      .sort({ createdAt: -1 });
+
+    res.json({
+      orders,
+      stats: {
+        total: orders.length,
+        active: orders.filter((o) => !['completed', 'handed_over', 'cancelled'].includes(o.status)).length,
+        completed: orders.filter((o) => ['completed', 'handed_over'].includes(o.status)).length,
+        cancelled: orders.filter((o) => o.status === 'cancelled').length
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+exports.getRevenue = async (req, res) => {
+  try {
+    const [bookings, paidTailors, settings] = await Promise.all([
+      Booking.find({ status: { $ne: 'cancelled' } }),
+      TailorProfile.find({ paid: true }),
+      PlatformSetting.findOne()
+    ]);
+
+    const commissionRate = (settings?.commissionRate ?? 7) / 100;
+    const grossBookingRevenue = bookings.reduce((sum, b) => sum + (b.amount || 0), 0);
+    const paidBookingRevenue = bookings
+      .filter((b) => b.paymentStatus === 'paid')
+      .reduce((sum, b) => sum + (b.amount || 0), 0);
+    const platformCommission = Math.round(paidBookingRevenue * commissionRate);
+    const tailorRevenue = Math.round(paidBookingRevenue - platformCommission);
+    const activationFees = paidTailors.reduce((sum, t) => sum + (t.registrationFee || 199), 0);
+    const totalRevenue = platformCommission + activationFees;
+
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const now = new Date();
+    const growth = [];
+    for (let i = 7; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const m = d.getMonth();
+      const y = d.getFullYear();
+
+      const monthBookings = bookings.filter((b) => {
+        const bd = new Date(b.createdAt || b.date);
+        return bd.getMonth() === m && bd.getFullYear() === y;
+      });
+      const monthPaidRev = monthBookings
+        .filter((b) => b.paymentStatus === 'paid')
+        .reduce((sum, b) => sum + (b.amount || 0), 0);
+
+      const monthActivations = paidTailors
+        .filter((t) => {
+          const td = new Date(t.createdAt);
+          return td.getMonth() === m && td.getFullYear() === y;
+        })
+        .reduce((sum, t) => sum + (t.registrationFee || 199), 0);
+
+      growth.push({
+        d: monthNames[m],
+        tailor: Math.round(monthPaidRev * (1 - commissionRate)),
+        customer: Math.round(monthPaidRev * commissionRate + monthActivations),
+        total: monthPaidRev + monthActivations
+      });
+    }
+
+    const monthlyRevenue = growth[growth.length - 1]?.total || 0;
+    const yearlyRunRate = monthlyRevenue * 12;
+
+    const workTypeTotals = bookings.reduce((acc, b) => {
+      const k = b.workType || 'stitching';
+      acc[k] = (acc[k] || 0) + (b.amount || 0);
+      return acc;
+    }, {});
+
+    const totalForBreak = (workTypeTotals.stitching || 0) + (workTypeTotals.alteration || 0) + activationFees || 1;
+    const breakdown = [
+      {
+        name: 'Stitching Orders',
+        v: Math.round(((workTypeTotals.stitching || 0) / totalForBreak) * 100),
+        c: 'oklch(0.27 0.09 265)'
+      },
+      {
+        name: 'Alterations',
+        v: Math.round(((workTypeTotals.alteration || 0) / totalForBreak) * 100),
+        c: 'oklch(0.65 0.13 40)'
+      },
+      {
+        name: 'Tailor Activation',
+        v: Math.round((activationFees / totalForBreak) * 100),
+        c: 'oklch(0.76 0.13 80)'
+      }
+    ];
+
+    res.json({
+      kpis: {
+        totalRevenue,
+        grossBookingRevenue,
+        tailorRevenue,
+        customerRevenue: paidBookingRevenue,
+        monthlyRevenue,
+        yearlyRunRate,
+        activationFees,
+        platformCommission
+      },
+      growth,
+      breakdown
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+exports.getSettings = async (req, res) => {
+  try {
+    let settings = await PlatformSetting.findOne();
+    if (!settings) {
+      settings = await PlatformSetting.create({});
+    }
+    res.json(settings);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+exports.updateSettings = async (req, res) => {
+  try {
+    const payload = { ...req.body };
+    delete payload._id;
+    delete payload.__v;
+    delete payload.createdAt;
+    delete payload.updatedAt;
+
+    const settings = await PlatformSetting.findOneAndUpdate(
+      {},
+      { $set: payload },
+      { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
+    );
+    res.json({ message: 'Platform settings updated successfully', settings });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

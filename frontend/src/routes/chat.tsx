@@ -37,7 +37,7 @@ type Msg = {
   system?: boolean;
 };
 
-import api from "@/lib/api";
+import api, { assetUrl } from "@/lib/api";
 
 function TailorChat() {
   const [threads, setThreads] = useState<Thread[]>([]);
@@ -92,8 +92,9 @@ function TailorChat() {
         setThreads(newThreads);
         setConversation(newConv);
         setAiModes(prev => ({ ...prev, ...newAiModes }));
-      } catch (err) {
+      } catch (err: any) {
         console.error("Failed to fetch chats", err);
+        setError(err?.response?.data?.message || "Failed to load conversations.");
       } finally {
         setLoading(false);
       }
@@ -104,8 +105,10 @@ function TailorChat() {
     return () => clearInterval(intervalId);
   }, []);
 
-  const [active, setActive] = useState<string>(threads.length > 0 ? threads[0].id : "");
+  const [active, setActive] = useState<string>("");
   const [draft, setDraft] = useState("");
+  const [threadSearch, setThreadSearch] = useState("");
+  const [error, setError] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -143,25 +146,41 @@ function TailorChat() {
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
+    if (e.target.files && e.target.files[0] && active) {
       const reader = new FileReader();
-      reader.onload = (event) => {
+      reader.onload = async (event) => {
         const base64String = event.target?.result as string;
+        const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         const newMsg: Msg = {
           id: Date.now().toString(),
-          from: "them", // Tailor is "them"
+          from: "them",
           image: base64String,
-          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          time,
           read: false
         };
         setConversation(prev => ({
           ...prev,
           [active]: [...(prev[active] || []), newMsg]
         }));
+        try {
+          await api.post(`/chat/${active}/message`, {
+            from: 'tailor',
+            image: base64String,
+            time
+          });
+        } catch (err) {
+          console.error("Failed to send image", err);
+        }
       };
       reader.readAsDataURL(e.target.files[0]);
     }
   };
+
+  const filteredThreads = threads.filter((t) =>
+    !threadSearch.trim() ||
+    (t.customerName || t.name).toLowerCase().includes(threadSearch.toLowerCase()) ||
+    (t.last || "").toLowerCase().includes(threadSearch.toLowerCase())
+  );
 
   const msgs = active ? (conversation[active] ?? []) : [];
   const thread = threads.find((t) => t.id === active);
@@ -175,11 +194,22 @@ function TailorChat() {
             <div className="p-4 border-b border-gold/60">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="Search customers…" className="pl-9 bg-white/80 rounded-full h-10 border-gold/60" />
+                <Input
+                  value={threadSearch}
+                  onChange={(e) => setThreadSearch(e.target.value)}
+                  placeholder="Search customers…"
+                  className="pl-9 bg-white/80 rounded-full h-10 border-gold/60"
+                />
               </div>
             </div>
             <div className="flex-1 overflow-auto">
-              {threads.map((t) => (
+              {loading ? (
+                <div className="p-6 text-center text-xs text-mocha">Loading conversations...</div>
+              ) : error ? (
+                <div className="p-6 text-center text-xs text-rose-600">{error}</div>
+              ) : filteredThreads.length === 0 ? (
+                <div className="p-6 text-center text-xs text-mocha/60">No conversations found.</div>
+              ) : filteredThreads.map((t) => (
                 <button
                   key={t.id}
                   onClick={() => setActive(t.id)}
@@ -276,11 +306,7 @@ function TailorChat() {
                         )}
                         {m.image && (
                           <div className="mb-2 rounded-xl overflow-hidden bg-gradient-cream h-40 w-56 flex items-center justify-center text-navy relative border border-gold/40">
-                            {m.image.startsWith('data:') ? (
-                              <img src={m.image} alt="attachment" className="h-full w-full object-cover" />
-                            ) : (
-                              <ImageIcon className="h-8 w-8 opacity-60" />
-                            )}
+                            <img src={m.image.startsWith('data:') ? m.image : assetUrl(m.image)} alt="attachment" className="h-full w-full object-cover" />
                           </div>
                         )}
                         {m.text && <p className={m.system ? "text-xs font-medium" : "text-sm whitespace-pre-wrap"}>{m.text}</p>}

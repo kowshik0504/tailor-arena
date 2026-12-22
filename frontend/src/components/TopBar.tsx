@@ -24,7 +24,19 @@ const formatTime = (time: number) => {
   return new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 };
 
-export function TopBar({ title, subtitle }: { title: string; subtitle?: string }) {
+export function TopBar({
+  title,
+  subtitle,
+  searchQuery,
+  onSearchChange,
+  searchPlaceholder,
+}: {
+  title: string;
+  subtitle?: string;
+  searchQuery?: string;
+  onSearchChange?: (v: string) => void;
+  searchPlaceholder?: string;
+}) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const role = roleFromPath(pathname);
   const meta = roleMeta[role];
@@ -63,9 +75,9 @@ export function TopBar({ title, subtitle }: { title: string; subtitle?: string }
       const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
       
       return [
-        { id: "admin_1", title: "New tailor registration", message: "Maison Aarav (Mumbai) â€” awaiting initial review", time: "8m", type: "verification" },
+        { id: "admin_1", title: "New tailor registration", message: "Maison Aarav (Mumbai) — awaiting initial review", time: "8m", type: "verification" },
         { id: "admin_2", title: "Verification request", message: "Studio Kavya uploaded GST & shop photos", time: "1h", type: "verification" },
-        { id: "admin_3", title: "Suspicious activity", message: "Multiple chargebacks on TX-9817 â€” House of Couture", time: "2h", type: "alert" },
+        { id: "admin_3", title: "Suspicious activity", message: "Multiple chargebacks on TX-9817 — House of Couture", time: "2h", type: "alert" },
         { id: "admin_4", title: "Payment failure", message: "Subscription renewal failed for 6 tailors", time: "3h", type: "alert" },
         { id: "admin_5", title: "Freemium expiring", message: "5 freemium tailor trials end today", time: "Today", type: "alert" }
       ].map(n => ({ ...n, read: !!viewed[n.id] })).filter((n: any) => !(viewed[n.id] && Date.now() - viewed[n.id] > TWENTY_FOUR_HOURS));
@@ -104,7 +116,7 @@ export function TopBar({ title, subtitle }: { title: string; subtitle?: string }
               newNotifs.push({
                 id: `${o._id}_cash_${updateTime}`,
                 title: "Cash Payment Verification",
-                message: `${o.customer?.name || 'Customer'} requested to pay â‚¹${o.amount - (o.baseAmountPaid || 500)} via CASH. Verify for TA-${o._id.slice(-6).toUpperCase()}.`,
+                message: `${o.customer?.name || 'Customer'} requested to pay ₹${o.amount - (o.baseAmountPaid || 0)} via CASH. Verify for TA-${o._id.slice(-6).toUpperCase()}.`,
                 time: formatTime(updateTime),
                 orderId: o._id,
                 type: "payment"
@@ -113,7 +125,7 @@ export function TopBar({ title, subtitle }: { title: string; subtitle?: string }
               newNotifs.push({
                 id: `${o._id}_online_${updateTime}`,
                 title: "Online Payment Verification",
-                message: `${o.customer?.name || 'Customer'} paid â‚¹${o.amount - (o.baseAmountPaid || 500)} via ${(o.paymentMethod || 'online').toUpperCase()}. Verify for ${o.orderId || `TA-${o._id.slice(-6).toUpperCase()}`}.`,
+                message: `${o.customer?.name || 'Customer'} paid ₹${o.amount - (o.baseAmountPaid || 0)} via ${(o.paymentMethod || 'online').toUpperCase()}. Verify for ${o.orderId || `TA-${o._id.slice(-6).toUpperCase()}`}.`,
                 time: formatTime(updateTime),
                 orderId: o._id,
                 type: "payment"
@@ -122,16 +134,17 @@ export function TopBar({ title, subtitle }: { title: string; subtitle?: string }
               const isDeliveryToday = o.deliveryDate ? new Date(o.deliveryDate).toDateString() === new Date().toDateString() : false;
               newNotifs.push({
                 id: `${o._id}_cash_${updateTime}`,
-                title: isDeliveryToday ? "ðŸš¨ Handover Day: Cash Collection" : "Cash Handover Pending",
+                title: isDeliveryToday ? "🚨 Handover Day: Cash Collection" : "Cash Handover Pending",
                 message: isDeliveryToday 
-                  ? `TODAY IS HANDOVER DAY: You must receive â‚¹${o.amount - (o.baseAmountPaid || 500)} cash from ${o.customer?.name || 'Customer'} for ${o.orderId || `TA-${o._id.slice(-6).toUpperCase()}`}. Please confirm when you receive it!`
-                  : `${o.customer?.name || 'Customer'} requested to pay â‚¹${o.amount - (o.baseAmountPaid || 500)} via CASH. Verify for ${o.orderId || `TA-${o._id.slice(-6).toUpperCase()}`}.`,
+                  ? `TODAY IS HANDOVER DAY: You must receive ₹${o.amount - (o.baseAmountPaid || 0)} cash from ${o.customer?.name || 'Customer'} for ${o.orderId || `TA-${o._id.slice(-6).toUpperCase()}`}. Please confirm when you receive it!`
+                  : `${o.customer?.name || 'Customer'} requested to pay ₹${o.amount - (o.baseAmountPaid || 0)} via CASH. Verify for ${o.orderId || `TA-${o._id.slice(-6).toUpperCase()}`}.`,
                 time: formatTime(updateTime),
                 orderId: o._id,
                 type: "payment"
               });
             }
-            if (o.status === "Pending" || o.status === "New") {
+            const statusLower = (o.status || "").toLowerCase();
+            if (statusLower === "pending" || statusLower === "new") {
               newNotifs.push({
                 id: `${o._id}_new_${updateTime}`,
                 title: "New Booking Request",
@@ -174,7 +187,7 @@ export function TopBar({ title, subtitle }: { title: string; subtitle?: string }
                 id: `${o._id}_cash_update_${o.cashRequestStatus}_${updateTime}`,
                 title: o.cashRequestStatus === 'approved' ? "Payment Received" : "Payment Declined",
                 message: o.cashRequestStatus === 'approved' 
-                  ? `${o.tailor?.user?.name || 'Your tailor'} confirmed receiving your cash payment of â‚¹${o.amount - (o.baseAmountPaid || 500)}.`
+                  ? `${o.tailor?.user?.name || 'Your tailor'} confirmed receiving your cash payment of ₹${o.amount - (o.baseAmountPaid || 0)}.`
                   : `${o.tailor?.user?.name || 'Your tailor'} declined the cash handover request.`,
                 time: formatTime(updateTime),
                 orderId: o._id,
@@ -290,7 +303,13 @@ export function TopBar({ title, subtitle }: { title: string; subtitle?: string }
           <div className="relative hidden sm:block">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Searchâ€¦"
+              placeholder={searchPlaceholder || "Search…"}
+              {...(onSearchChange
+                ? {
+                    value: searchQuery ?? "",
+                    onChange: (e: React.ChangeEvent<HTMLInputElement>) => onSearchChange(e.target.value),
+                  }
+                : {})}
               className="pl-9 w-64 bg-background/60 border-border/60 rounded-full h-9"
             />
           </div>
@@ -372,11 +391,29 @@ export function TopBar({ title, subtitle }: { title: string; subtitle?: string }
 }
 
 export function PageShell({
-  title, subtitle, children,
-}: { title: string; subtitle?: string; children: React.ReactNode }) {
+  title,
+  subtitle,
+  searchQuery,
+  onSearchChange,
+  searchPlaceholder,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  searchQuery?: string;
+  onSearchChange?: (v: string) => void;
+  searchPlaceholder?: string;
+  children: React.ReactNode;
+}) {
   return (
     <>
-      <TopBar title={title} subtitle={subtitle} />
+      <TopBar
+        title={title}
+        subtitle={subtitle}
+        searchQuery={searchQuery}
+        onSearchChange={onSearchChange}
+        searchPlaceholder={searchPlaceholder}
+      />
       <div className="p-6 lg:p-8 print:p-0 space-y-6 animate-in fade-in duration-500">{children}</div>
     </>
   );

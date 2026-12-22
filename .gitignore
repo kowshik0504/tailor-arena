@@ -7,18 +7,53 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependencies & Build
 node_modules
 dist
 dist-ssr
 .output
 .vinxi
 .tanstack/**
+frontend/.tanstack/
 .nitro
 *.local
+
+# Playwright & Test Artifacts
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+playwright/.auth/
 
 # Wrangler / Cloudflare
 .wrangler/
 .dev.vars
+
+# Environment / Secrets
+.env
+.env.*
+!.env.example
+backend/.env
+frontend/.env
+
+# Local Uploads & Runtime Data
+uploads/
+backend/uploads/
+backend/registered_tailors.json
+
+# Scratch / Debug Scripts & Screenshots
+.postman/
+postman/
+/*.py
+/*.cjs
+/check-db.js
+/harini-error.png
+frontend/*.py
+frontend/*.cjs
+frontend/*.png
+frontend/diff.txt
+frontend/dom.html
+backend/check-db.js
 
 # Editor directories and files
 .vscode/*
@@ -30,6 +65,3 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-
-.env
-.env.local

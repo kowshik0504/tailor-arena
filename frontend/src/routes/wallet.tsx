@@ -41,21 +41,21 @@ function TailorWallet() {
         const activities: any[] = [];
         
         bookingsRes.data.forEach((b: any) => {
-          // 1. Advance Payment (Base Amount) - Online
-          if (b.paymentStatus === 'paid') {
+            // 1. Advance Payment (Base Amount) - Online
+          if (b.paymentStatus === 'paid' || (b.baseAmountPaid || 0) > 0) {
             activities.push({
               type: 'online_payment',
               id: b._id + '_base',
               bookingId: b._id,
               date: b.createdAt,
-              amount: b.baseAmountPaid || Math.min(500, b.amount),
+              amount: b.baseAmountPaid || 0,
               status: 'completed',
               customer: b.customer?.name || "Customer",
               label: "Advance Payment"
             });
           }
 
-          const remaining = b.amount - (b.baseAmountPaid || Math.min(500, b.amount));
+          const remaining = Math.max(0, (b.amount || 0) - (b.baseAmountPaid || 0));
 
           // 2. Online Payment (Remaining)
           if (['pending', 'approved', 'rejected'].includes(b.onlinePaymentStatus)) {

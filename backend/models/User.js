@@ -46,11 +46,27 @@ isProfileComplete: {
   type: Boolean,
   default: false
 },
-preferences: {
-  emailNotifications: { type: Boolean, default: true },
-  smsReminders: { type: Boolean, default: true },
-  twoFactorAuth: { type: Boolean, default: true }
-},
+  preferences: {
+    emailNotifications: { type: Boolean, default: true },
+    smsReminders: { type: Boolean, default: true },
+    twoFactorAuth: { type: Boolean, default: true },
+    whatsappUpdates: { type: Boolean, default: true }
+  },
+  savedTailors: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'TailorProfile'
+  }],
+  savedMeasurements: [{
+    label: { type: String, trim: true, default: '' },
+    type: { type: String, trim: true, default: '' },
+    notes: { type: String, default: '' },
+    values: { type: mongoose.Schema.Types.Mixed, default: {} },
+    updatedAt: { type: Date, default: Date.now }
+  }],
+  resetOtpVerified: {
+    type: Boolean,
+    default: false
+  },
 trustedDevices: [{
   deviceId: String,
   addedAt: { type: Date, default: Date.now },

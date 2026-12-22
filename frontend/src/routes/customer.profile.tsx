@@ -4,7 +4,9 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Ruler, ShoppingBag, MapPin, Pencil, Mail, Phone, Crown, Loader2 } from "lucide-react";
+import {
+  Ruler, ShoppingBag, MapPin, Mail, Phone, Crown, Loader2, CheckCircle2, AlertCircle,
+} from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useState, useEffect } from "react";
 import api from "@/lib/api";
@@ -14,6 +16,10 @@ export const Route = createFileRoute("/customer/profile")({ component: Profile }
 function Profile() {
   const { user, setUser } = useAuth();
   const [loading, setLoading] = useState(false);
+  const [statsLoading, setStatsLoading] = useState(true);
+  const [measurementsCount, setMeasurementsCount] = useState<number>(0);
+  const [bookingsCount, setBookingsCount] = useState<number>(0);
+  const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -41,14 +47,45 @@ function Profile() {
     }
   }, [user]);
 
+  useEffect(() => {
+    let active = true;
+    const fetchCounts = async () => {
+      setStatsLoading(true);
+      try {
+        const [measRes, bookingsRes] = await Promise.allSettled([
+          api.get("/auth/measurements"),
+          api.get("/bookings/customer"),
+        ]);
+        if (!active) return;
+        if (measRes.status === "fulfilled") {
+          const list = Array.isArray(measRes.value.data)
+            ? measRes.value.data
+            : measRes.value.data?.measurements || [];
+          setMeasurementsCount(list.length);
+        }
+        if (bookingsRes.status === "fulfilled" && Array.isArray(bookingsRes.value.data)) {
+          setBookingsCount(bookingsRes.value.data.length);
+        }
+      } finally {
+        if (active) setStatsLoading(false);
+      }
+    };
+    fetchCounts();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const initials = user?.name?.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase() || "RM";
   const displayCity = user?.location?.city || "Not set";
 
   const handleChange = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
+    if (feedback) setFeedback(null);
   };
 
   const handleCancel = () => {
+    setFeedback(null);
     if (user) {
       setFormData({
         name: user.name || "",
@@ -64,6 +101,7 @@ function Profile() {
   };
 
   const handleSave = async () => {
+    setFeedback(null);
     try {
       setLoading(true);
       const payload = {
@@ -76,16 +114,26 @@ function Profile() {
           street: formData.street,
           area: formData.area,
           pincode: formData.pincode,
-        }
+        },
       };
-      
+
       const { data } = await api.put("/auth/profile", payload);
-      setUser(data);
-      sessionStorage.setItem('tailorarena_user', JSON.stringify(data));
-      
-      alert("Your details have been saved.");
+      const mergedUser = {
+        ...user,
+        ...data,
+        id: data.id || data._id || user?.id,
+        preferences: data.preferences || user?.preferences,
+      };
+      setUser(mergedUser);
+      if (typeof window !== "undefined") {
+        sessionStorage.setItem("tailorarena_user", JSON.stringify(mergedUser));
+      }
+      setFeedback({ type: "success", text: "Your profile details have been saved." });
     } catch (error: any) {
-      alert(error.response?.data?.message || "Failed to update profile");
+      setFeedback({
+        type: "error",
+        text: error.response?.data?.message || "Failed to update profile. Please try again.",
+      });
     } finally {
       setLoading(false);
     }
@@ -116,15 +164,48 @@ function Profile() {
 
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-        <Stat icon={<Ruler className="h-5 w-5" />} label="Saved measurements" value="3" tint="bg-gradient-cream text-navy" />
-        <Stat icon={<ShoppingBag className="h-5 w-5" />} label="Total bookings" value="14" tint="bg-gradient-champagne text-navy" />
-        <Stat icon={<Crown className="h-5 w-5" />} label="Loyalty tier" value="Atelier" tint="bg-gradient-gold text-navy-deep" />
+        <Stat
+          icon={<Ruler className="h-5 w-5" />}
+          label="Saved measurements"
+          value={statsLoading ? "—" : String(measurementsCount)}
+          tint="bg-gradient-cream text-navy"
+        />
+        <Stat
+          icon={<ShoppingBag className="h-5 w-5" />}
+          label="Total bookings"
+          value={statsLoading ? "—" : String(bookingsCount)}
+          tint="bg-gradient-champagne text-navy"
+        />
+        <Stat
+          icon={<Crown className="h-5 w-5" />}
+          label="Loyalty tier"
+          value={bookingsCount >= 5 ? "Royal Atelier" : "Atelier"}
+          tint="bg-gradient-gold text-navy-deep"
+        />
       </div>
 
       {/* Editable form */}
       <Card className="p-6 border-gold/60 shadow-luxe">
         <h3 className="font-display text-xl text-navy">Personal details</h3>
         <p className="text-xs text-muted-foreground">Keep your details current so tailors can reach you.</p>
+
+        {feedback && (
+          <div
+            className={`mt-4 p-3 rounded-xl border text-xs flex items-center gap-2 ${
+              feedback.type === "success"
+                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                : "bg-rose-50 border-rose-200 text-rose-700"
+            }`}
+          >
+            {feedback.type === "success" ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            ) : (
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+            )}
+            <span>{feedback.text}</span>
+          </div>
+        )}
+
         <div className="grid md:grid-cols-2 gap-4 mt-5">
           <Field label="Full name" value={formData.name} onChange={(e) => handleChange("name", e.target.value)} />
           <Field label="Email" value={formData.email} onChange={(e) => handleChange("email", e.target.value)} type="email" />
@@ -136,7 +217,9 @@ function Profile() {
           <Field label="Preferred language" value={formData.language} onChange={(e) => handleChange("language", e.target.value)} />
         </div>
         <div className="flex justify-end gap-2 mt-5">
-          <Button variant="outline" className="rounded-xl border-navy/20 text-navy" onClick={handleCancel}>Cancel</Button>
+          <Button variant="outline" className="rounded-xl border-navy/20 text-navy" onClick={handleCancel} disabled={loading}>
+            Cancel
+          </Button>
           <Button className="rounded-xl bg-gradient-navy text-cream" onClick={handleSave} disabled={loading}>
             {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
             Save changes
@@ -165,10 +248,3 @@ function Field({ label, ...props }: { label: string } & React.InputHTMLAttribute
     </div>
   );
 }
-
-
-
-
-
-
-
