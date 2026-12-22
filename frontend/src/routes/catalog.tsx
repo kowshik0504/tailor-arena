@@ -21,6 +21,7 @@ import {
   Heart, Bookmark, Plus, MoreVertical, Edit, Trash2, Copy, EyeOff, Star, Flame,
   Search, ImagePlus, TrendingUp, Eye, BookmarkCheck, IndianRupee, Sparkles,
   Calendar, Award, MessageCircle, CircleCheck, CircleX, Send, Filter, BarChart3,
+  Loader2, AlertCircle,
 } from "lucide-react";
 
 export const Route = createFileRoute("/catalog")({ component: Catalog });
@@ -62,30 +63,35 @@ import api, { assetUrl } from "@/lib/api";
 function Catalog() {
   const [designs, setDesigns] = useState<Design[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   const [completed, setCompleted] = useState<any[]>([]);
   const [requests, setRequests] = useState<any[]>([]);
   const [profile, setProfile] = useState<any>(null);
 
-  useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        const res = await api.get('/tailors/profile');
-        if (res.data) {
-          setProfile(res.data);
-        }
-        if (res.data?.designs) {
-          setDesigns(res.data.designs.map((d: any) => ({ ...d, id: d._id || d.id })));
-        }
-        if (res.data?.completedWorks) {
-          setCompleted(res.data.completedWorks.map((c: any) => ({ ...c, id: c._id || c.id })));
-        }
-      } catch (err) {
-        console.error("Failed to fetch profile", err);
-      } finally {
-        setLoading(false);
+  const fetchProfile = async () => {
+    try {
+      setLoading(true);
+      setError("");
+      const res = await api.get('/tailors/profile');
+      if (res.data) {
+        setProfile(res.data);
       }
-    };
+      if (res.data?.designs) {
+        setDesigns(res.data.designs.map((d: any) => ({ ...d, id: d._id || d.id })));
+      }
+      if (res.data?.completedWorks) {
+        setCompleted(res.data.completedWorks.map((c: any) => ({ ...c, id: c._id || c.id })));
+      }
+    } catch (err: any) {
+      console.error("Failed to fetch profile", err);
+      setError(err?.response?.data?.message || "Failed to load design catalog.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
     fetchProfile();
   }, []);
 
@@ -238,6 +244,20 @@ function Catalog() {
         </Button>
       </div>
 
+      {loading ? (
+        <div className="py-20 flex flex-col items-center justify-center text-mocha gap-2">
+          <Loader2 className="h-7 w-7 animate-spin text-gold" />
+          <p className="text-sm">Loading design catalog...</p>
+        </div>
+      ) : error ? (
+        <Card className="p-6 border-rose-300 bg-rose-50 text-rose-700 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2 text-sm">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+          <Button size="sm" variant="outline" onClick={fetchProfile}>Retry</Button>
+        </Card>
+      ) : (
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">
         <TabsList className="bg-white/30 backdrop-blur-md border border-white/50 shadow-sm rounded-full p-1 h-auto relative z-10">
           <TabsTrigger value="designs" className="group rounded-full data-[state=active]:bg-navy/90 data-[state=active]:backdrop-blur-md data-[state=active]:shadow-md data-[state=active]:text-cream px-4 transition-all">Designs</TabsTrigger>
@@ -422,6 +442,7 @@ function Catalog() {
           </div>
         </TabsContent>
       </Tabs>
+      )}
 
       {/* DIALOGS */}
       <AddCompletedDialog 

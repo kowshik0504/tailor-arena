@@ -279,7 +279,13 @@ function Progress({ step }: { step: number }) {
 
 function AccountStep({ data, setData, isAuthenticated, onNext }: any) {
   return (
-    <div className="space-y-4">
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        onNext();
+      }}
+      className="space-y-4"
+    >
       <h2 className="font-display text-xl text-cream">Account & personal details</h2>
       <Floating
         icon={<User className="h-4 w-4" />}
@@ -320,14 +326,20 @@ function AccountStep({ data, setData, isAuthenticated, onNext }: any) {
         value={data.phone}
         onChange={(v) => setData({ ...data, phone: v })}
       />
-      <NavRow onNext={onNext} />
-    </div>
+      <NavRow onNext={onNext} submitNext />
+    </form>
   );
 }
 
 function Contact({ data, setData, onBack, onNext }: any) {
   return (
-    <div className="space-y-4">
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        onNext();
+      }}
+      className="space-y-4"
+    >
       <h2 className="font-display text-xl text-cream">Delivery & fitting address</h2>
       <Floating
         icon={<Building2 className="h-4 w-4" />}
@@ -355,8 +367,8 @@ function Contact({ data, setData, onBack, onNext }: any) {
         value={data.pincode}
         onChange={(v) => setData({ ...data, pincode: v })}
       />
-      <NavRow onBack={onBack} onNext={onNext} />
-    </div>
+      <NavRow onBack={onBack} onNext={onNext} submitNext />
+    </form>
   );
 }
 
@@ -482,7 +494,7 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-function NavRow({ onBack, onNext }: { onBack?: () => void; onNext: () => void }) {
+function NavRow({ onBack, onNext, submitNext }: { onBack?: () => void; onNext: () => void; submitNext?: boolean }) {
   return (
     <div className="flex items-center justify-between pt-2">
       {onBack ? (
@@ -498,8 +510,8 @@ function NavRow({ onBack, onNext }: { onBack?: () => void; onNext: () => void })
         <span />
       )}
       <Button
-        type="button"
-        onClick={onNext}
+        type={submitNext ? "submit" : "button"}
+        onClick={submitNext ? undefined : onNext}
         className="h-11 px-6 rounded-xl bg-gradient-gold text-navy-deep font-semibold shadow-glow gap-2"
       >
         Next <ArrowRight className="h-4 w-4" />
@@ -540,7 +552,7 @@ function Floating({
         className={`absolute left-10 transition-all pointer-events-none ${
           value
             ? "top-1.5 text-[10px] tracking-[0.18em] uppercase text-gold"
-            : "top-1/2 -translate-y-1/2 text-sm text-navy/50"
+            : "top-1/2 -translate-y-1/2 text-sm text-navy/50 peer-focus:top-1.5 peer-focus:translate-y-0 peer-focus:text-[10px] peer-focus:tracking-[0.18em] peer-focus:uppercase peer-focus:text-gold"
         }`}
       >
         {label}

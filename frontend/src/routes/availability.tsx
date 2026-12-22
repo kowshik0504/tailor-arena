@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Zap, Pause, CalendarDays, Clock, ShieldCheck } from "lucide-react";
+import { Zap, Pause, CalendarDays, Clock, ShieldCheck, Loader2, AlertCircle, CheckCircle2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import api from "@/lib/api";
 
@@ -21,67 +21,84 @@ function AvailabilityPage() {
   });
   const [maxOrders, setMaxOrders] = useState(14);
   const [orders, setOrders] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [saveStatus, setSaveStatus] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
+  const fetchAvailability = async () => {
+    try {
+      setLoading(true);
+      setLoadError("");
+      const [profileRes, ordersRes] = await Promise.all([
+        api.get('/tailors/profile'),
+        api.get('/bookings/tailor'),
+      ]);
+      if (profileRes.data) {
+        setPaused(profileRes.data.isPaused || false);
+        setAccepting(!profileRes.data.isPaused);
+        if (profileRes.data.maxWeeklyOrders) setMaxOrders(profileRes.data.maxWeeklyOrders);
+        if (profileRes.data.workingDays) setDays(profileRes.data.workingDays);
+      }
+      if (ordersRes.data) {
+        setOrders(ordersRes.data);
+      }
+    } catch (err: any) {
+      console.error(err);
+      setLoadError(err?.response?.data?.message || "Failed to load availability settings.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        const res = await api.get('/tailors/profile');
-        if (res.data) {
-          setPaused(res.data.isPaused || false);
-          setAccepting(!res.data.isPaused);
-          if (res.data.maxWeeklyOrders) setMaxOrders(res.data.maxWeeklyOrders);
-          if (res.data.workingDays) setDays(res.data.workingDays);
-        }
-      } catch (err) {
-        console.error(err);
-      }
-    };
-
-    const fetchOrders = async () => {
-      try {
-        const res = await api.get('/bookings/tailor');
-        if (res.data) {
-          setOrders(res.data);
-        }
-      } catch (err) {
-        console.error(err);
-      }
-    };
-
-    fetchProfile();
-    fetchOrders();
+    fetchAvailability();
   }, []);
 
   const handleAcceptingChange = async (v: boolean) => {
+    const prevAccepting = accepting;
+    const prevPaused = paused;
+    setSaveStatus(null);
     setAccepting(v);
     if (v) setPaused(false);
     try {
       await api.put('/tailors/profile', { isPaused: !v });
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
+      setAccepting(prevAccepting);
+      setPaused(prevPaused);
+      setSaveStatus({ type: "err", text: err?.response?.data?.message || "Failed to update booking status." });
     }
   };
 
   const handlePausedChange = async (v: boolean) => {
+    const prevAccepting = accepting;
+    const prevPaused = paused;
+    setSaveStatus(null);
     setPaused(v);
     if (v) setAccepting(false);
     try {
       await api.put('/tailors/profile', { isPaused: v });
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
+      setAccepting(prevAccepting);
+      setPaused(prevPaused);
+      setSaveStatus({ type: "err", text: err?.response?.data?.message || "Failed to update pause status." });
     }
   };
 
   const saveSchedule = async () => {
     setIsSaving(true);
+    setSaveStatus(null);
     try {
       await api.put('/tailors/profile', {
         workingDays: days,
         maxWeeklyOrders: maxOrders
       });
-    } catch (err) {
+      setSaveStatus({ type: "ok", text: "Schedule saved successfully." });
+    } catch (err: any) {
       console.error(err);
+      setSaveStatus({ type: "err", text: err?.response?.data?.message || "Failed to save schedule." });
     } finally {
       setIsSaving(false);
     }
@@ -113,6 +130,20 @@ function AvailabilityPage() {
 
   return (
     <PageShell title="Availability" subtitle="Control when and how many new orders you accept.">
+      {loading ? (
+        <div className="py-20 flex flex-col items-center justify-center text-mocha gap-2">
+          <Loader2 className="h-7 w-7 animate-spin text-gold" />
+          <p className="text-sm">Loading availability settings...</p>
+        </div>
+      ) : loadError ? (
+        <Card className="p-6 border-rose-300 bg-rose-50 text-rose-700 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2 text-sm">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{loadError}</span>
+          </div>
+          <Button size="sm" variant="outline" onClick={fetchAvailability}>Retry</Button>
+        </Card>
+      ) : (
       <div className="grid lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-2 p-6 border-gold/60 shadow-luxe">
           <div className="flex items-center gap-2 mb-1">
@@ -181,11 +212,19 @@ function AvailabilityPage() {
             <Stat label="Ready for delivery" value={readyForDelivery.toString()} />
           </div>
 
+          {saveStatus && (
+            <div className={`mt-4 flex items-center gap-2 rounded-xl p-3 text-xs border ${saveStatus.type === "ok" ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "bg-rose-50 border-rose-200 text-rose-700"}`}>
+              {saveStatus.type === "ok" ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <AlertCircle className="h-4 w-4 shrink-0" />}
+              <span>{saveStatus.text}</span>
+            </div>
+          )}
+
           <Button onClick={saveSchedule} disabled={isSaving} className="w-full mt-5 rounded-xl bg-gradient-navy text-cream h-11 gap-2">
             <Clock className="h-4 w-4" /> {isSaving ? "Saving..." : "Save schedule"}
           </Button>
         </Card>
       </div>
+      )}
     </PageShell>
   );
 }

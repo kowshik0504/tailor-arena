@@ -355,7 +355,7 @@ function AdminDashboard() {
               }}
               transition={{ duration: 0.3 }}
             >
-              <Card className="p-6 border-gold/60 shadow-luxe bg-gradient-navy-deep text-navy h-full">
+              <Card className="p-6 border-gold/60 shadow-luxe bg-gradient-navy-deep text-cream h-full">
                 <div className="flex items-center justify-between mb-4">
                   <div>
                     <h3 className="font-display text-xl text-cream">

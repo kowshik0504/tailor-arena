@@ -11,7 +11,7 @@ export function SectionShell({
   subtitle: string;
   eyebrow: string;
   children?: ReactNode;
-  action?: { label: string; icon?: ReactNode };
+  action?: { label: string; icon?: ReactNode; onClick?: () => void };
 }) {
   return (
     <PageShell title={title} subtitle={subtitle}>
@@ -29,7 +29,7 @@ export function SectionShell({
             <p className="text-cream/70 text-base mt-4 max-w-xl font-sans tracking-wide leading-relaxed">{subtitle}</p>
           </div>
           {action && (
-            <Button className="bg-gradient-gold text-navy-deep hover:opacity-95 rounded-2xl h-14 px-8 shadow-glow gap-3 self-start md:self-center font-bold text-base transition-all duration-300 hover:scale-[1.02] active:scale-[0.98]">
+            <Button type="button" onClick={action.onClick} className="bg-gradient-gold text-navy-deep hover:opacity-95 rounded-2xl h-14 px-8 shadow-glow gap-3 self-start md:self-center font-bold text-base transition-all duration-300 hover:scale-[1.02] active:scale-[0.98]">
               {action.icon}
               {action.label}
             </Button>

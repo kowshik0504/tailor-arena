@@ -31,8 +31,14 @@ export function RoleGuard({ children }: { children: React.ReactNode }) {
     }
   }, [mounted, isPublic, user, loading, navigate]);
 
-  if (!mounted || loading) return <>{children}</>;
   if (isPublic) return <>{children}</>;
+  if (!mounted || loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-soft">
+        <div className="h-8 w-8 rounded-full border-2 border-gold border-t-transparent animate-spin" />
+      </div>
+    );
+  }
   if (!user) return null;
 
   if (role !== requiredRole) {

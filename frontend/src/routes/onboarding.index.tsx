@@ -16,31 +16,45 @@ type WorkType = "shop" | "home" | null;
 type UploadKey = "id" | "photo" | "passport" | "machine" | "shop";
 
 function Onboarding() {
-  const getInitial = (key: string, defaultVal: any) => {
-    try {
-      const stored = localStorage.getItem(key);
-      return stored ? JSON.parse(stored) : defaultVal;
-    } catch {
-      return defaultVal;
-    }
-  };
-
-  const [step, setStep] = useState(() => getInitial("onboard_step", 1));
-  const [workType, setWorkType] = useState<WorkType>(() => getInitial("onboard_workType", null));
-  const [shopName, setShopName] = useState(() => getInitial("onboard_shopName", ""));
-  const [established, setEstablished] = useState(() => getInitial("onboard_established", ""));
-  const [address, setAddress] = useState(() => getInitial("onboard_address", { house: "", street: "", area: "", city: "", pin: "" }));
-  const [gstin, setGstin] = useState(() => getInitial("onboard_gstin", ""));
-  const [contact, setContact] = useState(() => getInitial("onboard_contact", { email: "", phone: "" }));
+  const [hydrated, setHydrated] = useState(false);
+  const [step, setStep] = useState<number>(1);
+  const [workType, setWorkType] = useState<WorkType>(null);
+  const [shopName, setShopName] = useState("");
+  const [established, setEstablished] = useState("");
+  const [address, setAddress] = useState({ house: "", street: "", area: "", city: "", pin: "" });
+  const [gstin, setGstin] = useState("");
+  const [contact, setContact] = useState({ email: "", phone: "" });
   const [files, setFiles] = useState<Record<UploadKey, File | null>>({
     id: null, photo: null, passport: null, machine: null, shop: null,
   });
-  const [aadharNumber, setAadharNumber] = useState(() => getInitial("onboard_aadharNumber", ""));
+  const [aadharNumber, setAadharNumber] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
   const navigate = useNavigate();
 
   useEffect(() => {
+    const readStored = <T,>(key: string, defaultVal: T): T => {
+      try {
+        const stored = localStorage.getItem(key);
+        return stored ? JSON.parse(stored) : defaultVal;
+      } catch {
+        return defaultVal;
+      }
+    };
+    setStep(readStored("onboard_step", 1));
+    setWorkType(readStored("onboard_workType", null));
+    setShopName(readStored("onboard_shopName", ""));
+    setEstablished(readStored("onboard_established", ""));
+    setAddress(readStored("onboard_address", { house: "", street: "", area: "", city: "", pin: "" }));
+    setGstin(readStored("onboard_gstin", ""));
+    setContact(readStored("onboard_contact", { email: "", phone: "" }));
+    setAadharNumber(readStored("onboard_aadharNumber", ""));
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
     localStorage.setItem("onboard_step", JSON.stringify(step));
     localStorage.setItem("onboard_workType", JSON.stringify(workType));
     localStorage.setItem("onboard_shopName", JSON.stringify(shopName));
@@ -49,12 +63,19 @@ function Onboarding() {
     localStorage.setItem("onboard_gstin", JSON.stringify(gstin));
     localStorage.setItem("onboard_contact", JSON.stringify(contact));
     localStorage.setItem("onboard_aadharNumber", JSON.stringify(aadharNumber));
-  }, [step, workType, shopName, established, address, gstin, contact, aadharNumber]);
+  }, [hydrated, step, workType, shopName, established, address, gstin, contact, aadharNumber]);
 
-  const next = () => setStep((s: number) => Math.min(4, s + 1));
-  const back = () => setStep((s: number) => Math.max(1, s - 1));
+  const next = () => {
+    setError("");
+    setStep((s: number) => Math.min(4, s + 1));
+  };
+  const back = () => {
+    setError("");
+    setStep((s: number) => Math.max(1, s - 1));
+  };
 
   const finish = async () => {
+    setError("");
     setIsSubmitting(true);
     try {
       const formData = new FormData();
@@ -85,9 +106,9 @@ function Onboarding() {
       localStorage.removeItem("onboard_aadharNumber");
       
       navigate({ to: "/onboarding/payment" });
-    } catch (error: any) {
-      console.error("Registration failed:", error);
-      alert(error.response?.data?.message || "Registration failed. Please try again.");
+    } catch (err: any) {
+      console.error("Registration failed:", err);
+      setError(err?.response?.data?.message || "Registration failed. Please verify your details and try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -100,8 +121,15 @@ function Onboarding() {
     >
       <Progress step={step} />
 
+      {error && (
+        <div className="mb-4 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300 animate-in fade-in duration-200">
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+          <span>{error}</span>
+        </div>
+      )}
+
       {step === 1 && <StepWork workType={workType} setWorkType={setWorkType} shopName={shopName} setShopName={setShopName} established={established} setEstablished={setEstablished} onNext={next} />}
-      {step === 2 && <StepAddress address={address} setAddress={setAddress} onBack={back} onNext={next} />}
+      {step === 2 && <StepAddress address={address} setAddress={setAddress} onBack={back} onNext={next} onError={setError} />}
       {step === 3 && <StepDocs gstin={gstin} setGstin={setGstin} files={files} setFiles={setFiles} aadharNumber={aadharNumber} setAadharNumber={setAadharNumber} onBack={back} onNext={next} />}
       {step === 4 && <StepContact contact={contact} setContact={setContact} onBack={back} onFinish={finish} isSubmitting={isSubmitting} />}
     </AuthShell>
@@ -180,6 +208,7 @@ function StepWork({ workType, setWorkType, shopName, setShopName, established, s
 
       <div className="flex justify-end pt-2">
         <Button
+          type="button"
           disabled={!isValid}
           onClick={onNext}
           className="h-11 px-6 rounded-xl bg-gradient-gold text-navy-deep font-semibold disabled:opacity-40 shadow-glow gap-2"
@@ -191,13 +220,14 @@ function StepWork({ workType, setWorkType, shopName, setShopName, established, s
   );
 }
 
-function StepAddress({ address, setAddress, onBack, onNext }: any) {
+function StepAddress({ address, setAddress, onBack, onNext, onError }: any) {
   const isValid = address.house && address.street && address.area && address.city && address.pin;
   const [isLocating, setIsLocating] = useState(false);
 
   const handleLocate = () => {
-    if (!navigator.geolocation) {
-      alert("Geolocation is not supported by your browser");
+    onError?.("");
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      onError?.("Geolocation is not supported by your browser. Please enter your pin manually.");
       return;
     }
     setIsLocating(true);
@@ -207,9 +237,9 @@ function StepAddress({ address, setAddress, onBack, onNext }: any) {
         setAddress({ ...address, pin: `${latitude.toFixed(4)}° N, ${longitude.toFixed(4)}° E` });
         setIsLocating(false);
       },
-      (error) => {
-        console.error("Error getting location", error);
-        alert("Could not get location. Please allow location access.");
+      (err) => {
+        console.error("Error getting location", err);
+        onError?.("Could not detect location. Please allow location access or type your pin.");
         setIsLocating(false);
       }
     );
@@ -335,10 +365,10 @@ function StepContact({ contact, setContact, onBack, onFinish, isSubmitting }: an
         </div>
 
       <div className="flex items-center justify-between pt-2">
-        <Button variant="ghost" onClick={onBack} disabled={isSubmitting} className="text-cream/70 hover:text-cream hover:bg-white/10 rounded-xl gap-1">
+        <Button type="button" variant="ghost" onClick={onBack} disabled={isSubmitting} className="text-cream/70 hover:text-cream hover:bg-white/10 rounded-xl gap-1">
           <ArrowLeft className="h-4 w-4" /> Back
         </Button>
-        <Button disabled={!isValid || isSubmitting} onClick={onFinish} className="h-11 px-6 rounded-xl bg-gradient-gold text-navy-deep font-semibold shadow-glow gap-2 disabled:opacity-40">
+        <Button type="button" disabled={!isValid || isSubmitting} onClick={onFinish} className="h-11 px-6 rounded-xl bg-gradient-gold text-navy-deep font-semibold shadow-glow gap-2 disabled:opacity-40">
           {isSubmitting ? (
             <><Loader2 className="h-4 w-4 animate-spin" /> Processing...</>
           ) : (
@@ -353,10 +383,10 @@ function StepContact({ contact, setContact, onBack, onFinish, isSubmitting }: an
 function Nav({ onBack, onNext, disabled }: any) {
   return (
     <div className="flex items-center justify-between pt-2">
-      <Button variant="ghost" onClick={onBack} className="text-cream/70 hover:text-cream hover:bg-white/10 rounded-xl gap-1">
+      <Button type="button" variant="ghost" onClick={onBack} className="text-cream/70 hover:text-cream hover:bg-white/10 rounded-xl gap-1">
         <ArrowLeft className="h-4 w-4" /> Back
       </Button>
-      <Button disabled={disabled} onClick={onNext} className="h-11 px-6 rounded-xl bg-gradient-gold text-navy-deep font-semibold shadow-glow gap-2 disabled:opacity-40">
+      <Button type="button" disabled={disabled} onClick={onNext} className="h-11 px-6 rounded-xl bg-gradient-gold text-navy-deep font-semibold shadow-glow gap-2 disabled:opacity-40">
         Next <ArrowRight className="h-4 w-4" />
       </Button>
     </div>

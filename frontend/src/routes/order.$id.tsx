@@ -27,6 +27,7 @@ function OrderDetails() {
   const [isHandoverPanelOpen, setIsHandoverPanelOpen] = useState(false);
   const [delayReason, setDelayReason] = useState("");
   const [expectedDate, setExpectedDate] = useState("");
+  const [actionFeedback, setActionFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   useEffect(() => {
     const fetchOrder = async () => {
@@ -82,71 +83,88 @@ function OrderDetails() {
   };
 
   const handleAccept = async () => {
+    setActionFeedback(null);
     try {
       await api.put(`/bookings/${id}/accept`);
       updateStatusLocally("confirmed");
-    } catch (err) {
+      setActionFeedback({ type: "ok", text: "Booking accepted." });
+    } catch (err: any) {
       console.error(err);
-      alert("Failed to accept booking.");
+      setActionFeedback({ type: "err", text: err?.response?.data?.message || "Failed to accept booking." });
     }
   };
   
   const handleReject = async () => {
     if (!rejectionReason.trim()) return;
+    setActionFeedback(null);
     try {
       await api.put(`/bookings/${id}/reject`, { reason: rejectionReason });
       updateStatusLocally("cancelled"); // Using cancelled for rejection
-    } catch (err) {
+      setActionFeedback({ type: "ok", text: "Booking rejected." });
+    } catch (err: any) {
       console.error(err);
-      alert("Failed to reject booking.");
+      setActionFeedback({ type: "err", text: err?.response?.data?.message || "Failed to reject booking." });
     }
   };
   
   const handleRequestChanges = async () => {
     if (!changesComment.trim()) return;
+    setActionFeedback(null);
     try {
       await api.put(`/bookings/${id}/hold`, { changesComment });
       updateStatusLocally("hold");
-    } catch (err) {
+      setActionFeedback({ type: "ok", text: "Change request sent to customer." });
+    } catch (err: any) {
       console.error(err);
-      alert("Failed to request changes.");
+      setActionFeedback({ type: "err", text: err?.response?.data?.message || "Failed to request changes." });
     }
   };
 
   const handleCashAction = async (action: 'confirm' | 'reject') => {
+    setActionFeedback(null);
     try {
       await api.put(`/bookings/${id}/${action}-cash`);
       setOrder({ ...order, cashRequestStatus: action === 'confirm' ? 'approved' : 'rejected', paymentStatus: action === 'confirm' ? 'paid' : order.paymentStatus });
-    } catch(err) { console.error(err); }
+    } catch (err: any) {
+      console.error(err);
+      setActionFeedback({ type: "err", text: err?.response?.data?.message || "Failed to update cash payment status." });
+    }
   };
 
   const handleOnlineAction = async (action: 'confirm-online' | 'reject-online') => {
+    setActionFeedback(null);
     try {
       await api.put(`/bookings/${id}/${action}`);
       setOrder({ ...order, onlinePaymentStatus: action === 'confirm-online' ? 'approved' : 'rejected', paymentStatus: action === 'confirm-online' ? 'paid' : order.paymentStatus });
-    } catch(err) { console.error(err); }
+    } catch (err: any) {
+      console.error(err);
+      setActionFeedback({ type: "err", text: err?.response?.data?.message || "Failed to update online payment status." });
+    }
   };
 
   const handleHandover = async () => {
+    setActionFeedback(null);
     try {
       await api.put(`/bookings/${id}/handover`);
       updateStatusLocally("handed_over");
-    } catch (err) {
+      setActionFeedback({ type: "ok", text: "Order marked as handed over." });
+    } catch (err: any) {
       console.error(err);
-      alert("Failed to mark handover.");
+      setActionFeedback({ type: "err", text: err?.response?.data?.message || "Failed to mark handover." });
     }
   };
 
   const handleDelay = async () => {
     if (!delayReason.trim() || !expectedDate) return;
+    setActionFeedback(null);
     try {
       await api.put(`/bookings/${id}/delay-handover`, { reason: delayReason, expectedDate });
       setOrder({ ...order, status: "delayed", delayCount: (order.delayCount || 0) + 1 });
       setIsHandoverPanelOpen(false);
-      alert("Handover delay recorded and customer notified.");
+      setActionFeedback({ type: "ok", text: "Handover delay recorded and customer notified." });
     } catch (err: any) {
       console.error(err);
-      alert(err.response?.data?.message || "Failed to record delay.");
+      setActionFeedback({ type: "err", text: err?.response?.data?.message || "Failed to record delay." });
     }
   };
 
@@ -202,6 +220,17 @@ function OrderDetails() {
             Download Invoice PDF
           </Button>
         </div>
+
+        {/* Action Feedback */}
+        {actionFeedback && (
+          <Card className={`p-4 flex items-center justify-between gap-4 print:hidden ${actionFeedback.type === "ok" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-rose-200 bg-rose-50 text-rose-700"}`}>
+            <div className="flex items-center gap-2 text-sm">
+              {actionFeedback.type === "ok" ? <Check className="h-4 w-4 shrink-0" /> : <AlertCircle className="h-4 w-4 shrink-0" />}
+              <span>{actionFeedback.text}</span>
+            </div>
+            <Button size="sm" variant="ghost" onClick={() => setActionFeedback(null)}>Dismiss</Button>
+          </Card>
+        )}
 
         {/* Header / Status Line */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 bg-white rounded-2xl shadow-luxe border border-gold/40">

@@ -14,7 +14,7 @@ export function ReceiptAnimation({ data }: { data: any }) {
   useEffect(() => {
     if (!containerRef.current) return;
     
-    let timer: any;
+    let navTimer: ReturnType<typeof setTimeout> | undefined;
     let manualMode = false;
     let dragging = false;
     let dragStartY = 0;
@@ -60,7 +60,7 @@ export function ReceiptAnimation({ data }: { data: any }) {
         inner?.classList.remove("stage-0", "stage-1", "stage-2", "stage-3", "show-confetti");
         receipt?.classList.add("fadeout");
         
-        setTimeout(() => {
+        navTimer = setTimeout(() => {
           navigate({ to: "/dashboard" });
         }, 1500);
         return; 
@@ -118,7 +118,7 @@ export function ReceiptAnimation({ data }: { data: any }) {
           inner.classList.add("stage-1"); // or stage-2 for full height
           confetti.querySelectorAll(".piece").forEach((p:any) => p.style.opacity = "0");
           
-          setTimeout(() => {
+          navTimer = setTimeout(() => {
              navigate({ to: "/dashboard" });
           }, 3000);
         }, 420);
@@ -151,7 +151,10 @@ export function ReceiptAnimation({ data }: { data: any }) {
     }
     
     loopId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(loopId);
+    return () => {
+      cancelAnimationFrame(loopId);
+      if (navTimer) clearTimeout(navTimer);
+    };
   }, [navigate]);
 
   return (

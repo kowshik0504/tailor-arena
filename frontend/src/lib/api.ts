@@ -29,7 +29,9 @@ const api = axios.create({
 
 api.interceptors.request.use((config) => {
   const token =
-    typeof window !== 'undefined' ? sessionStorage.getItem('tailorarena_token') : null;
+    typeof window !== 'undefined'
+      ? sessionStorage.getItem('tailorarena_token') || localStorage.getItem('tailorarena_token')
+      : null;
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -43,11 +45,14 @@ api.interceptors.response.use(
       if (typeof window !== 'undefined') {
         sessionStorage.removeItem('tailorarena_user');
         sessionStorage.removeItem('tailorarena_token');
+        localStorage.removeItem('tailorarena_user');
+        localStorage.removeItem('tailorarena_token');
         if (
           window.location.pathname !== '/' &&
           window.location.pathname !== '/login' &&
           window.location.pathname !== '/signup' &&
-          window.location.pathname !== '/customer-signup'
+          window.location.pathname !== '/customer-signup' &&
+          window.location.pathname !== '/forgot-password'
         ) {
           window.location.href = '/login';
         }

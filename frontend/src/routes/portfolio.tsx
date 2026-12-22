@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { PageShell } from "@/components/TopBar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Settings2, Plus, X, ImagePlus, Edit, Trash2 } from "lucide-react";
+import { Settings2, Plus, X, ImagePlus, Edit, Trash2, Loader2, AlertCircle } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Switch } from "@/components/ui/switch";
 import api, { assetUrl } from "@/lib/api";
@@ -19,29 +19,37 @@ function PortfolioPage() {
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [newService, setNewService] = useState({ name: "", description: "", featured: false, image: "", id: "" });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [saveError, setSaveError] = useState("");
+
+  const fetchProfile = async () => {
+    try {
+      setLoading(true);
+      setError("");
+      const res = await api.get('/tailors/profile');
+      if (res.data) {
+        setServices(res.data.services?.map((s: any) => ({ ...s, id: s._id || s.id })) || []);
+        setDesigns(res.data.designs?.map((d: any) => ({ ...d, id: d._id || d.id })) || []);
+      }
+    } catch (err: any) {
+      console.error("Failed to fetch profile", err);
+      setError(err?.response?.data?.message || "Failed to load services and portfolio.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        const res = await api.get('/tailors/profile');
-        if (res.data) {
-          setServices(res.data.services?.map((s: any) => ({ ...s, id: s._id || s.id })) || []);
-          setDesigns(res.data.designs?.map((d: any) => ({ ...d, id: d._id || d.id })) || []);
-        }
-      } catch (err) {
-        console.error("Failed to fetch profile", err);
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchProfile();
   }, []);
 
   const saveToBackend = async (updatedServices: any[]) => {
+    setSaveError("");
     try {
       await api.put('/tailors/profile', { services: updatedServices });
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to save services to backend", err);
+      setSaveError(err?.response?.data?.message || "Failed to save service changes.");
     }
   };
 
@@ -86,7 +94,30 @@ function PortfolioPage() {
         </Button>
       </div>
 
-      {services.length === 0 ? (
+      {saveError && (
+        <Card className="p-4 mb-6 border-rose-300 bg-rose-50 text-rose-700 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2 text-sm">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{saveError}</span>
+          </div>
+          <Button size="sm" variant="ghost" onClick={() => setSaveError("")}>Dismiss</Button>
+        </Card>
+      )}
+
+      {loading ? (
+        <div className="py-20 flex flex-col items-center justify-center text-mocha gap-2">
+          <Loader2 className="h-7 w-7 animate-spin text-gold" />
+          <p className="text-sm">Loading services & portfolio...</p>
+        </div>
+      ) : error ? (
+        <Card className="p-6 border-rose-300 bg-rose-50 text-rose-700 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2 text-sm">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+          <Button size="sm" variant="outline" onClick={fetchProfile}>Retry</Button>
+        </Card>
+      ) : services.length === 0 ? (
         <Card className="border-dashed border-2 border-gold/40 bg-gradient-cream rounded-2xl p-16 flex flex-col items-center justify-center text-center shadow-none">
           <div className="h-16 w-16 bg-white rounded-full flex items-center justify-center shadow-sm mb-4">
             <Settings2 className="h-6 w-6 text-navy/60" />

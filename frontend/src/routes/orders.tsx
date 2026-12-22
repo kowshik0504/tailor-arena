@@ -7,10 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import {
-  Plus, Clock, MoreHorizontal, Send, Image as ImageIcon, User, Ruler, Sparkles, Filter, ExternalLink, Loader2, AlertCircle
+  Clock, MoreHorizontal, User, Ruler, Sparkles, Filter, ExternalLink, Loader2, AlertCircle, MessageSquare
 } from "lucide-react";
 import api, { assetUrl } from "@/lib/api";
 
@@ -141,8 +141,7 @@ function Orders() {
   };
 
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [createOpen, setCreateOpen] = useState(false);
-  const [draft, setDraft] = useState({ customer: "", garment: "", due: "", design: "" });
+  const [confirmCompleteId, setConfirmCompleteId] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
 
   const active = orders.find((o) => o.id === activeId) || null;
@@ -165,7 +164,7 @@ function Orders() {
       else if (status === 'In Stitching') endpoint = `/bookings/${id}/start-work`;
       else if (status === 'Completed') endpoint = `/bookings/${id}/complete`;
       
-      if (endpoint && !id.startsWith('TA-')) {
+      if (endpoint) {
         await api.put(endpoint, payload);
       }
     } catch (err: any) {
@@ -174,31 +173,6 @@ function Orders() {
       fetchOrders(); // Revert on failure
     }
   };
-
-  const createOrder = () => {
-    if (!draft.customer || !draft.garment) return;
-    const n = orders.length + 2050;
-    const id = `TA-${n}`;
-    const newOrder: Order = {
-      id,
-      customer: draft.customer,
-      phone: "—",
-      garment: draft.garment,
-      design: draft.design || "—",
-      designImg: "linear-gradient(135deg, oklch(0.88 0.06 35), oklch(0.78 0.10 50))",
-      due: draft.due || "TBD",
-      priority: "Normal",
-      status: "Pending",
-      measurements: [],
-      chat: [],
-    };
-    setOrders((prev) => [newOrder, ...prev]);
-    setDraft({ customer: "", garment: "", due: "", design: "" });
-    setCreateOpen(false);
-  };
-
-  const sendMessage = (id: string, msg: ChatMsg) =>
-    setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, chat: [...o.chat, msg] } : o)));
 
   return (
     <PageShell title="Orders" subtitle="A simple flow from request to delivery." searchQuery={searchTerm} onSearchChange={setSearchTerm} searchPlaceholder="Search orders, customers, IDs...">
@@ -221,8 +195,8 @@ function Orders() {
             )}
           </Button>
         </div>
-        <Button onClick={() => setCreateOpen(true)} className="rounded-full bg-foreground text-background hover:bg-foreground/90 gap-2">
-          <Plus className="h-4 w-4" /> New Order
+        <Button variant="outline" onClick={() => navigate({ to: "/appointments" })} className="rounded-full border-gold/60 text-navy hover:bg-gold/10 gap-2">
+          <Clock className="h-4 w-4" /> View Schedule
         </Button>
       </div>
 
@@ -305,9 +279,7 @@ function Orders() {
               onDrop={() => {
                 if (dragId) {
                   if (col.id === 'Completed') {
-                    if (window.confirm("Are you sure you want to mark this order as completed?")) {
-                      moveTo(dragId, col.id);
-                    }
+                    setConfirmCompleteId(dragId);
                   } else {
                     moveTo(dragId, col.id);
                   }
@@ -393,26 +365,25 @@ function Orders() {
         Tip — drag a card across columns to update its status. Tap a card for quick view or the link icon for the full order page.
       </p>
 
-      {/* Create dialog */}
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+      {/* Complete confirmation dialog */}
+      <Dialog open={!!confirmCompleteId} onOpenChange={(open) => !open && setConfirmCompleteId(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-display text-2xl">New order</DialogTitle>
+            <DialogTitle className="font-display text-2xl">Mark Order Completed?</DialogTitle>
+            <DialogDescription>
+              This will move the order to Completed and notify the customer that their garment is ready.
+            </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3">
-            <Input placeholder="Customer name" value={draft.customer}
-              onChange={(e) => setDraft({ ...draft, customer: e.target.value })} />
-            <Input placeholder="Garment (e.g. Bridal Blouse)" value={draft.garment}
-              onChange={(e) => setDraft({ ...draft, garment: e.target.value })} />
-            <Input placeholder="Design notes (optional)" value={draft.design}
-              onChange={(e) => setDraft({ ...draft, design: e.target.value })} />
-            <Input placeholder="Due date (e.g. Mar 22)" value={draft.due}
-              onChange={(e) => setDraft({ ...draft, due: e.target.value })} />
-          </div>
           <DialogFooter>
-            <Button variant="outline" className="rounded-full" onClick={() => setCreateOpen(false)}>Cancel</Button>
-            <Button className="rounded-full bg-foreground text-background hover:bg-foreground/90" onClick={createOrder}>
-              Add to New
+            <Button variant="outline" className="rounded-full" onClick={() => setConfirmCompleteId(null)}>Cancel</Button>
+            <Button
+              className="rounded-full bg-gradient-navy text-cream"
+              onClick={() => {
+                if (confirmCompleteId) moveTo(confirmCompleteId, "Completed");
+                setConfirmCompleteId(null);
+              }}
+            >
+              Confirm Completion
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -424,8 +395,11 @@ function Orders() {
           {active && (
             <OrderDetail
               order={active}
-              onSend={(m) => sendMessage(active.id, m)}
               onStatus={(s) => setStatus(active.id, s)}
+              onOpenChat={() => {
+                setActiveId(null);
+                navigate({ to: "/chat" });
+              }}
               onOpenFullPage={() => {
                 const id = active.id;
                 setActiveId(null);
@@ -512,33 +486,19 @@ function Orders() {
 }
 
 function OrderDetail({
-  order, onSend, onStatus, onOpenFullPage,
+  order, onStatus, onOpenChat, onOpenFullPage,
 }: {
   order: Order;
-  onSend: (m: ChatMsg) => void;
   onStatus: (s: Status) => void;
+  onOpenChat: () => void;
   onOpenFullPage: () => void;
 }) {
   const [tab, setTab] = useState<"details" | "chat">("details");
-  const [text, setText] = useState("");
-  const fileRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (tab === "chat") scrollRef.current?.scrollTo({ top: 9999 });
   }, [tab, order.chat.length]);
-
-  const send = () => {
-    if (!text.trim()) return;
-    onSend({ from: "tailor", text: text.trim(), time: "Now" });
-    setText("");
-  };
-
-  const sendImage = (file: File) => {
-    const reader = new FileReader();
-    reader.onload = () => onSend({ from: "tailor", image: reader.result as string, time: "Now" });
-    reader.readAsDataURL(file);
-  };
 
   return (
     <div className="flex flex-col h-full">
@@ -653,34 +613,11 @@ function OrderDetail({
               );
             })}
           </div>
-          <div className="border-t border-gold/60 p-3 bg-background">
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => fileRef.current?.click()}
-                className="h-10 w-10 rounded-full bg-secondary/70 flex items-center justify-center hover:bg-accent transition"
-                aria-label="Attach image"
-              >
-                <ImageIcon className="h-4 w-4 text-mocha" />
-              </button>
-              <input
-                ref={fileRef} type="file" accept="image/*" className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) sendImage(f);
-                  e.target.value = "";
-                }}
-              />
-              <Input
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && send()}
-                placeholder="Type a message…"
-                className="rounded-full bg-secondary/40 border-gold/60"
-              />
-              <Button onClick={send} size="icon" className="rounded-full bg-foreground text-background hover:bg-foreground/90 h-10 w-10">
-                <Send className="h-4 w-4" />
-              </Button>
-            </div>
+          <div className="border-t border-gold/60 p-4 bg-background flex items-center justify-between gap-3">
+            <p className="text-xs text-muted-foreground">Continue the live conversation in Messages.</p>
+            <Button onClick={onOpenChat} className="rounded-full bg-gradient-navy text-cream gap-2 shrink-0">
+              <MessageSquare className="h-4 w-4" /> Open Messages
+            </Button>
           </div>
         </>
       )}

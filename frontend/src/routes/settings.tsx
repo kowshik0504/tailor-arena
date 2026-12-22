@@ -54,6 +54,8 @@ function SettingsPage() {
     }
   };
   const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
+  const [planMessage, setPlanMessage] = useState("");
+  const [pinLocationStatus, setPinLocationStatus] = useState("");
   const [chatStep, setChatStep] = useState(0); 
   const [requestType, setRequestType] = useState("");
   const [otherText, setOtherText] = useState("");
@@ -62,6 +64,7 @@ function SettingsPage() {
     setChatStep(0);
     setRequestType("");
     setOtherText("");
+    setPinLocationStatus("");
   };
 
   const openSupport = () => {
@@ -267,9 +270,27 @@ function SettingsPage() {
                   
                   <div className="w-11/12 ml-auto space-y-3">
                     {requestType === "Address" && (
-                      <Button variant="outline" className="w-full h-12 rounded-xl border-dashed border-gold/60 text-navy gap-2 bg-white hover:bg-gold/10">
-                        <MapPin className="h-4 w-4 text-terracotta" /> Drop pin at current location
-                      </Button>
+                      <div className="space-y-1.5">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => {
+                            if (typeof navigator !== "undefined" && navigator.geolocation) {
+                              setPinLocationStatus("Capturing location...");
+                              navigator.geolocation.getCurrentPosition(
+                                (pos) => setPinLocationStatus(`Pinned at ${pos.coords.latitude.toFixed(4)}° N, ${pos.coords.longitude.toFixed(4)}° E`),
+                                () => setPinLocationStatus("Location permission denied — upload address proof below.")
+                              );
+                            } else {
+                              setPinLocationStatus("Geolocation unavailable — upload address proof below.");
+                            }
+                          }}
+                          className="w-full h-12 rounded-xl border-dashed border-gold/60 text-navy gap-2 bg-white hover:bg-gold/10"
+                        >
+                          <MapPin className="h-4 w-4 text-terracotta" /> Drop pin at current location
+                        </Button>
+                        {pinLocationStatus && <p className="text-[11px] text-mocha">{pinLocationStatus}</p>}
+                      </div>
                     )}
                     {requestType === "Other" && (
                       <Input 
@@ -355,7 +376,13 @@ function SettingsPage() {
                     <div className="flex items-center gap-2 text-sm text-navy"><Check className="h-4 w-4 text-emerald-600" /> Advanced analytics</div>
                     <div className="flex items-center gap-2 text-sm text-navy"><Check className="h-4 w-4 text-emerald-600" /> Priority Support</div>
                   </div>
-                  <Button className="w-full mt-8 rounded-full bg-foreground text-background hover:bg-foreground/90">Upgrade</Button>
+                  <Button
+                    type="button"
+                    onClick={() => setPlanMessage("Atelier Pro plan upgrade request noted. Our onboarding team will contact you to activate billing.")}
+                    className="w-full mt-8 rounded-full bg-foreground text-background hover:bg-foreground/90"
+                  >
+                    Upgrade
+                  </Button>
                 </Card>
 
                 {/* Elite Plan */}
@@ -371,12 +398,33 @@ function SettingsPage() {
                     <div className="flex items-center gap-2 text-sm text-navy"><Check className="h-4 w-4 text-emerald-600" /> API access & Custom Integrations</div>
                     <div className="flex items-center gap-2 text-sm text-navy"><Check className="h-4 w-4 text-emerald-600" /> Dedicated account manager</div>
                   </div>
-                  <Button className="w-full mt-8 rounded-full bg-foreground text-background hover:bg-foreground/90">Upgrade</Button>
+                  <Button
+                    type="button"
+                    onClick={() => setPlanMessage("Enterprise plan upgrade request noted. Our account team will reach out shortly.")}
+                    className="w-full mt-8 rounded-full bg-foreground text-background hover:bg-foreground/90"
+                  >
+                    Upgrade
+                  </Button>
                 </Card>
 
               </div>
+              {planMessage && (
+                <div className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-center text-xs font-medium text-emerald-800">
+                  {planMessage}
+                </div>
+              )}
               <div className="mt-8 text-center text-sm text-muted-foreground">
-                Need a custom plan? <a href="#" className="text-navy font-medium underline">Contact Sales</a>
+                Need a custom plan?{" "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsPlanModalOpen(false);
+                    openSupport();
+                  }}
+                  className="text-navy font-medium underline"
+                >
+                  Contact Support
+                </button>
               </div>
             </div>
           </div>

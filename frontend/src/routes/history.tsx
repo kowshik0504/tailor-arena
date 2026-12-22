@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CalendarDays, Clock, User, Scissors, Banknote, Search, History as HistoryIcon, ArrowRight } from "lucide-react";
+import { CalendarDays, Clock, User, Scissors, Banknote, Search, History as HistoryIcon, ArrowRight, Loader2, AlertCircle } from "lucide-react";
 import api from "@/lib/api";
 
 export const Route = createFileRoute("/history")({
@@ -16,6 +16,7 @@ function HistoryPage() {
   const navigate = useNavigate();
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
 
   useEffect(() => {
@@ -25,22 +26,30 @@ function HistoryPage() {
   const fetchOrders = async () => {
     try {
       setLoading(true);
+      setError("");
       const res = await api.get('/bookings/tailor');
       const historyOrders = (res.data || []).filter((b: any) => 
         b.status === "completed" || b.status === "handed_over" || b.status === "cancelled"
       );
       setOrders(historyOrders);
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to fetch history:", err);
+      setError(err?.response?.data?.message || "Failed to load order history.");
     } finally {
       setLoading(false);
     }
   };
 
-  const filteredOrders = orders.filter((o) => 
-    o.customer?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    o._id?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredOrders = orders.filter((o) => {
+    const q = searchTerm.toLowerCase();
+    return (
+      !q ||
+      o.customer?.name?.toLowerCase().includes(q) ||
+      o._id?.toLowerCase().includes(q) ||
+      o.orderId?.toLowerCase().includes(q) ||
+      o.dressType?.toLowerCase().includes(q)
+    );
+  });
 
   return (
     <PageShell title="Order History" subtitle="View your past completed and cancelled orders.">
@@ -73,7 +82,22 @@ function HistoryPage() {
               {loading ? (
                 <tr>
                   <td colSpan={6} className="px-6 py-12 text-center text-mocha">
-                    Loading history...
+                    <div className="inline-flex items-center gap-2">
+                      <Loader2 className="h-4 w-4 animate-spin text-gold" />
+                      <span>Loading history...</span>
+                    </div>
+                  </td>
+                </tr>
+              ) : error ? (
+                <tr>
+                  <td colSpan={6} className="px-6 py-12 text-center">
+                    <div className="inline-flex flex-col items-center gap-3 text-rose-700">
+                      <div className="flex items-center gap-2 text-sm">
+                        <AlertCircle className="h-4 w-4" />
+                        <span>{error}</span>
+                      </div>
+                      <Button size="sm" variant="outline" onClick={fetchOrders}>Retry</Button>
+                    </div>
                   </td>
                 </tr>
               ) : filteredOrders.length === 0 ? (

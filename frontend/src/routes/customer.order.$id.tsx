@@ -1,12 +1,12 @@
 ﻿import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { PageShell } from "@/components/TopBar";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
   CalendarDays, Clock, AlertCircle, User, Scissors,
-  CreditCard, FileText, Image, Tag, ArrowLeft, Loader2, Printer, Check,
+  CreditCard, FileText, Image, Tag, ArrowLeft, Loader2, Printer, Check, RefreshCw,
 } from "lucide-react";
 import api, { assetUrl } from "@/lib/api";
 
@@ -25,22 +25,23 @@ function CustomerOrderDetails() {
   const [cancelling, setCancelling] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const fetchBooking = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-        const res = await api.get(`/bookings/${id}`);
-        setBooking(res.data);
-      } catch (err: any) {
-        console.error("Failed to fetch booking:", err);
-        setError(err.response?.data?.message || "Failed to load booking details.");
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchBooking();
+  const fetchBooking = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const res = await api.get(`/bookings/${id}`);
+      setBooking(res.data);
+    } catch (err: any) {
+      console.error("Failed to fetch booking:", err);
+      setError(err.response?.data?.message || "Failed to load booking details.");
+    } finally {
+      setLoading(false);
+    }
   }, [id]);
+
+  useEffect(() => {
+    fetchBooking();
+  }, [fetchBooking]);
 
   if (loading) {
     return (
@@ -60,13 +61,23 @@ function CustomerOrderDetails() {
           <AlertCircle className="h-12 w-12 text-terracotta mx-auto mb-4" />
           <h2 className="font-display text-xl text-navy mb-2">Booking Not Found</h2>
           <p className="text-mocha text-sm mb-6">{error || "The booking you're looking for doesn't exist or you don't have access to it."}</p>
-          <Button
-            variant="outline"
-            className="border-navy/20 text-navy"
-            onClick={() => navigate({ to: "/customer" })}
-          >
-            <ArrowLeft className="h-4 w-4 mr-2" /> Back to Dashboard
-          </Button>
+          <div className="flex items-center justify-center gap-3">
+            <Button
+              variant="outline"
+              className="border-navy/20 text-navy"
+              onClick={() => navigate({ to: "/customer" })}
+            >
+              <ArrowLeft className="h-4 w-4 mr-2" /> Back to Dashboard
+            </Button>
+            {error && (
+              <Button
+                className="bg-gradient-navy text-cream"
+                onClick={fetchBooking}
+              >
+                <RefreshCw className="h-4 w-4 mr-2" /> Retry
+              </Button>
+            )}
+          </div>
         </Card>
       </PageShell>
     );

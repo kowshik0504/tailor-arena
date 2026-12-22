@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/Logo";
-import { ArrowRight, QrCode, Clock, ShieldCheck } from "lucide-react";
+import { ArrowRight, QrCode, Clock, ShieldCheck, AlertCircle, Loader2 } from "lucide-react";
 import api from "@/lib/api";
 
 export const Route = createFileRoute("/onboarding/payment")({ component: PaymentStep });
@@ -11,27 +11,30 @@ function PaymentStep() {
   const navigate = useNavigate();
   const [isProcessing, setIsProcessing] = useState(false);
   const [showQR, setShowQR] = useState(false);
+  const [error, setError] = useState("");
 
   const handlePayLater = async () => {
+    setError("");
     setIsProcessing(true);
     try {
       navigate({ to: "/onboarding/success" });
-    } catch (error) {
-      console.error(error);
-      alert("Something went wrong");
+    } catch (err) {
+      console.error(err);
+      setError("Could not continue to completion page. Please try again.");
     } finally {
       setIsProcessing(false);
     }
   };
 
   const handleSimulatePayment = async () => {
+    setError("");
     setIsProcessing(true);
     try {
       await api.post("/tailors/pay-now");
       navigate({ to: "/onboarding/success" });
-    } catch (error: any) {
-      console.error(error);
-      alert(error.response?.data?.message || "Payment simulation failed.");
+    } catch (err: any) {
+      console.error(err);
+      setError(err?.response?.data?.message || "Payment confirmation failed. Please try again or choose Pay Later.");
     } finally {
       setIsProcessing(false);
     }
@@ -50,6 +53,13 @@ function PaymentStep() {
           <h1 className="font-display text-4xl text-cream tracking-tight mb-3">Activate Your Atelier</h1>
           <p className="text-cream/70 text-lg">Choose how you'd like to pay the one-time ₹199 activation fee.</p>
         </div>
+
+        {error && (
+          <div className="mb-6 flex items-start gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/15 p-3.5 text-xs text-rose-200">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-rose-300" />
+            <span>{error}</span>
+          </div>
+        )}
 
         <div className="grid md:grid-cols-2 gap-6">
           {/* Pay Now Option */}
@@ -70,20 +80,22 @@ function PaymentStep() {
                     <p className="text-[10px] text-navy-deep font-bold tracking-wider">SCAN TO PAY ₹199</p>
                   </div>
                   <Button 
+                    type="button"
                     onClick={handleSimulatePayment}
                     disabled={isProcessing}
-                    className="w-full bg-navy-deep text-cream hover:bg-navy h-12 rounded-xl shadow-md"
+                    className="w-full bg-navy-deep text-cream hover:bg-navy h-12 rounded-xl shadow-md gap-2"
                   >
-                    {isProcessing ? "Processing..." : "I have paid successfully"}
+                    {isProcessing ? <><Loader2 className="h-4 w-4 animate-spin" /> Processing...</> : "I have paid successfully"}
                   </Button>
-                  <button onClick={() => setShowQR(false)} className="w-full text-xs font-semibold text-navy-deep/70 hover:text-navy-deep">
+                  <button type="button" onClick={() => { setError(""); setShowQR(false); }} className="w-full text-xs font-semibold text-navy-deep/70 hover:text-navy-deep">
                     Back to options
                   </button>
                 </div>
               ) : (
                 <Button 
-                  onClick={() => setShowQR(true)}
-                  className="w-full bg-gold/10 border border-gold/30 hover:bg-gold/20 text-gold h-12 rounded-xl"
+                  type="button"
+                  onClick={() => { setError(""); setShowQR(true); }}
+                  className="w-full bg-navy-deep text-cream hover:bg-navy h-12 rounded-xl font-semibold shadow-sm"
                 >
                   Show QR Code
                 </Button>
@@ -108,11 +120,12 @@ function PaymentStep() {
               </div>
               
               <Button 
+                type="button"
                 onClick={handlePayLater}
                 disabled={isProcessing}
-                className="w-full bg-gradient-gold text-navy-deep h-12 rounded-xl shadow-glow font-semibold"
+                className="w-full bg-gradient-gold text-navy-deep h-12 rounded-xl shadow-glow font-semibold gap-2"
               >
-                Continue with Pay Later <ArrowRight className="h-4 w-4 ml-2" />
+                {isProcessing ? <><Loader2 className="h-4 w-4 animate-spin" /> Continuing...</> : <>Continue with Pay Later <ArrowRight className="h-4 w-4" /></>}
               </Button>
             </div>
           </div>

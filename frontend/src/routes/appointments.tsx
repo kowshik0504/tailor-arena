@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   ChevronLeft, ChevronRight, Calendar as CalIcon,
-  Ruler, Scissors, PackageCheck, Sparkles, Coffee, Clock,
+  Ruler, Scissors, PackageCheck, Sparkles, Coffee, Clock, Loader2, AlertCircle,
 } from "lucide-react";
 
 import api from "@/lib/api";
@@ -52,6 +52,8 @@ function Appointments() {
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   
   const [allAppts, setAllAppts] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [selectedAppts, setSelectedAppts] = useState<Appt[]>([]);
   const [tomorrow, setTomorrow] = useState<Appt[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
@@ -68,73 +70,78 @@ function Appointments() {
     consultations: 0
   });
 
+  const fetchBookings = async () => {
+    try {
+      setLoading(true);
+      setError("");
+      const res = await api.get('/bookings/tailor');
+      const allBookings = res.data;
+      
+      const formatLocalISODate = (d: Date) => {
+        return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+      };
+
+      const tmrDate = new Date();
+      tmrDate.setDate(tmrDate.getDate() + 1);
+      const tomStr = formatLocalISODate(tmrDate);
+
+      const mapBooking = (b: any): Appt => {
+        let icon = Ruler;
+        let tint = "bg-gradient-cream";
+        if (b.workType === 'alteration') {
+           icon = Scissors;
+           tint = "bg-gradient-gold";
+        } else if (b.dressType?.toLowerCase().includes('consultation')) {
+           icon = Sparkles;
+           tint = "bg-gradient-luxe text-primary-foreground";
+        } else {
+           icon = PackageCheck;
+           tint = "bg-gradient-rose";
+        }
+        return {
+          time: b.timeSlot,
+          customer: b.customer?.name || "Customer",
+          service: b.dressType,
+          garment: b.workType,
+          status: formatApptStatus(b.status),
+          icon,
+          tint
+        } as Appt;
+      };
+
+      setAllAppts(allBookings);
+
+      setTomorrow(allBookings.filter((b: any) => b.date && formatLocalISODate(new Date(b.date)) === tomStr).map(mapBooking));
+
+      // Stats calculation
+      let pending = 0;
+      let stitching = 0;
+      let deliveries = 0;
+      let consultations = 0;
+
+      allBookings.forEach((b: any) => {
+        if (!b.measurements || b.measurements.length === 0) pending++;
+        if (b.status === 'in-progress') stitching++;
+        if (b.status === 'completed') deliveries++;
+        if (b.dressType?.toLowerCase().includes('consultation')) consultations++;
+      });
+      
+      setStats({
+        pendingMeasurements: pending,
+        underStitching: stitching,
+        upcomingDeliveries: deliveries,
+        consultations
+      });
+
+    } catch (err: any) {
+      console.error(err);
+      setError(err?.response?.data?.message || "Failed to load schedule and appointments.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const fetchBookings = async () => {
-      try {
-        const res = await api.get('/bookings/tailor');
-        const allBookings = res.data;
-        
-        const formatLocalISODate = (d: Date) => {
-          return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split('T')[0];
-        };
-
-        const todayStr = formatLocalISODate(new Date());
-        const tmrDate = new Date();
-        tmrDate.setDate(tmrDate.getDate() + 1);
-        const tomStr = formatLocalISODate(tmrDate);
-
-        const mapBooking = (b: any): Appt => {
-          let icon = Ruler;
-          let tint = "bg-gradient-cream";
-          if (b.workType === 'alteration') {
-             icon = Scissors;
-             tint = "bg-gradient-gold";
-          } else if (b.dressType?.toLowerCase().includes('consultation')) {
-             icon = Sparkles;
-             tint = "bg-gradient-luxe text-primary-foreground";
-          } else {
-             icon = PackageCheck;
-             tint = "bg-gradient-rose";
-          }
-          return {
-            time: b.timeSlot,
-            customer: b.customer?.name || "Customer",
-            service: b.dressType,
-            garment: b.workType,
-            status: formatApptStatus(b.status),
-            icon,
-            tint
-          } as Appt;
-        };
-
-        setAllAppts(allBookings);
-
-        setTomorrow(allBookings.filter((b: any) => b.date && formatLocalISODate(new Date(b.date)) === tomStr).map(mapBooking));
-
-        // Stats calculation
-        let pending = 0;
-        let stitching = 0;
-        let deliveries = 0;
-        let consultations = 0;
-
-        allBookings.forEach((b: any) => {
-          if (!b.measurements || b.measurements.length === 0) pending++;
-          if (b.status === 'in-progress') stitching++;
-          if (b.status === 'completed') deliveries++;
-          if (b.dressType?.toLowerCase().includes('consultation')) consultations++;
-        });
-        
-        setStats({
-          pendingMeasurements: pending,
-          underStitching: stitching,
-          upcomingDeliveries: deliveries,
-          consultations
-        });
-
-      } catch (err) {
-        console.error(err);
-      }
-    };
     fetchBookings();
   }, []);
 
@@ -226,6 +233,21 @@ function Appointments() {
 
   return (
     <PageShell title="Schedule" subtitle="Your atelier diary — appointments, fittings, and daily work queue." searchQuery={searchTerm} onSearchChange={setSearchTerm} searchPlaceholder="Search customer, service...">
+      {loading ? (
+        <div className="py-20 flex flex-col items-center justify-center text-mocha gap-2">
+          <Loader2 className="h-7 w-7 animate-spin text-gold" />
+          <p className="text-sm">Loading schedule & appointments...</p>
+        </div>
+      ) : error ? (
+        <Card className="p-6 border-rose-300 bg-rose-50 text-rose-700 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2 text-sm">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+          <Button size="sm" variant="outline" onClick={fetchBookings}>Retry</Button>
+        </Card>
+      ) : (
+      <>
       {/* Daily Work Queue */}
       <div className="grid md:grid-cols-4 gap-4">
         {[
@@ -388,6 +410,8 @@ function Appointments() {
           </table>
         </div>
       </Card>
+      </>
+      )}
     </PageShell>
   );
 }

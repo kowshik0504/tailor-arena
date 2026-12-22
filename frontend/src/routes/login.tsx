@@ -66,6 +66,7 @@ function Login() {
   const [step, setStep] = useState<"login" | "2fa">("login");
   const [otp, setOtp] = useState("");
   const [trustDevice, setTrustDevice] = useState<boolean | null>(null);
+  const [rememberMe, setRememberMe] = useState(false);
 
   // Role detection state
   const [detectedRole, setDetectedRole] = useState<Role | null>(null);
@@ -123,6 +124,13 @@ function Login() {
   }, [email]);
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const remembered = localStorage.getItem("tailorarena_remembered_email");
+      if (remembered) {
+        setEmail(remembered);
+        setRememberMe(true);
+      }
+    }
     emailRef.current?.focus();
   }, [step]);
 
@@ -133,7 +141,7 @@ function Login() {
 
     try {
       if (step === "login") {
-        const res = await login(email, password);
+        const res = await login(email, password, rememberMe);
         if (res.require2FA) {
           setStep("2fa");
           setLoginError("");
@@ -146,7 +154,7 @@ function Login() {
         }
       } else if (step === "2fa") {
         if (trustDevice === null) return;
-        const user = await verify2FALogin(email, otp, trustDevice);
+        const user = await verify2FALogin(email, otp, trustDevice, rememberMe);
         if (redirect) {
           navigate({ to: redirect });
         } else {
@@ -184,7 +192,8 @@ function Login() {
             </div>
             <h3 className="text-lg font-display text-white">Two-Factor Authentication</h3>
             <p className="text-sm text-cream/70">
-              We've sent a 6-digit code to your registered email .
+              We've sent a 6-digit code to{" "}
+              <span className="text-gold">{email || "your registered email"}</span>.
             </p>
           </div>
 
@@ -264,6 +273,7 @@ function Login() {
           </label>
           <div className="relative">
             <Input
+              ref={emailRef}
               type="email"
               required
               placeholder="you@atelier.com"
@@ -271,6 +281,7 @@ function Login() {
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value);
+                if (loginError) setLoginError("");
               }}
             />
             {/* Detection spinner / icon */}
@@ -315,12 +326,16 @@ function Login() {
               placeholder="••••••••"
               className={`${inputCls} pr-10`}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (loginError) setLoginError("");
+              }}
             />
             <button
               type="button"
               onClick={() => setShow((s) => !s)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-navy/60 hover:text-gold transition"
+              aria-label={show ? "Hide password" : "Show password"}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-cream/60 hover:text-gold transition"
             >
               {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
@@ -423,6 +438,8 @@ function Login() {
           <label className="flex items-center gap-2 text-cream/70 cursor-pointer group">
             <input
               type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
               className="accent-gold h-3.5 w-3.5 rounded-sm border-white/20 bg-white/5"
             />
             <span className="group-hover:text-cream transition">Remember me</span>

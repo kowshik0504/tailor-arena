@@ -3,7 +3,7 @@ import { useState } from "react";
 import { PageShell } from "@/components/TopBar";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { UploadCloud, FileText, CheckCircle2 } from "lucide-react";
+import { UploadCloud, FileText, CheckCircle2, AlertCircle } from "lucide-react";
 import api from "@/lib/api";
 
 export const Route = createFileRoute("/tailor/verification")({
@@ -14,12 +14,16 @@ function TailorVerificationResubmit() {
   const [aadharDoc, setAadharDoc] = useState<File | null>(null);
   const [machinePhoto, setMachinePhoto] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError("");
+    setSuccess("");
     if (!aadharDoc && !machinePhoto) {
-      alert("Please select at least one document to re-submit.");
+      setError("Please select at least one document to re-submit.");
       return;
     }
     
@@ -33,11 +37,11 @@ function TailorVerificationResubmit() {
         headers: { "Content-Type": "multipart/form-data" }
       });
       
-      alert("Documents re-submitted successfully!");
-      navigate({ to: "/dashboard" });
-    } catch (err) {
+      setSuccess("Documents re-submitted successfully! Redirecting to dashboard...");
+      setTimeout(() => navigate({ to: "/dashboard" }), 1200);
+    } catch (err: any) {
       console.error(err);
-      alert("Failed to submit documents");
+      setError(err?.response?.data?.message || "Failed to submit documents. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -95,6 +99,20 @@ function TailorVerificationResubmit() {
                 </Button>
               </div>
             </div>
+
+            {error && (
+              <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            {success && (
+              <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-700">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>{success}</span>
+              </div>
+            )}
 
             <Button type="submit" disabled={submitting} className="w-full bg-gradient-navy text-cream h-12 text-base rounded-xl shadow-md hover:shadow-lg">
               {submitting ? "Uploading..." : "Submit for Verification"}

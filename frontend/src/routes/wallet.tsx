@@ -4,7 +4,7 @@ import { PageShell } from "@/components/TopBar";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { IndianRupee, ArrowUpRight, ArrowDownLeft, Clock, AlertTriangle, CheckCircle2, Building, ShieldCheck, HandCoins, Check, X } from "lucide-react";
+import { IndianRupee, ArrowUpRight, ArrowDownLeft, Clock, AlertTriangle, CheckCircle2, Building, ShieldCheck, HandCoins, Check, X, Loader2 } from "lucide-react";
 import api from "@/lib/api";
 
 export const Route = createFileRoute("/wallet")({ 
@@ -18,21 +18,27 @@ function TailorWallet() {
   const { highlight } = Route.useSearch();
   const navigate = useNavigate();
   const [balance, setBalance] = useState(0);
+  const [profile, setProfile] = useState<any>(null);
   const [withdrawals, setWithdrawals] = useState<any[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
   const [amount, setAmount] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [withdrawing, setWithdrawing] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   const fetchProfile = async () => {
     try {
+      setLoading(true);
+      setLoadError("");
       const [res, bookingsRes] = await Promise.all([
         api.get('/tailors/profile'),
         api.get('/bookings/tailor')
       ]);
       
       if (res.data) {
+        setProfile(res.data);
         setBalance(res.data.walletBalance || 0);
         setWithdrawals(res.data.withdrawals || []);
       }
@@ -91,8 +97,9 @@ function TailorWallet() {
         
         setPayments(activities);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
+      setLoadError(err?.response?.data?.message || "Failed to load wallet details.");
     } finally {
       setLoading(false);
     }
@@ -116,6 +123,7 @@ function TailorWallet() {
   const handleWithdraw = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setSuccess("");
     const val = parseFloat(amount);
     
     if (isNaN(val) || val <= 0) {
@@ -127,8 +135,8 @@ function TailorWallet() {
     try {
       await api.post('/tailors/wallet/withdraw', { amount: val });
       setAmount("");
+      setSuccess("Withdrawal requested successfully!");
       fetchProfile(); // Refresh balance and history
-      alert("Withdrawal requested successfully!");
     } catch (err: any) {
       console.error(err);
       setError(err.response?.data?.message || "Failed to process withdrawal");
@@ -138,20 +146,24 @@ function TailorWallet() {
   };
 
   const handleOnlineAction = async (orderId: string, action: 'confirm-online' | 'reject-online') => {
+    setError("");
     try {
       await api.put(`/bookings/${orderId}/${action}`);
       fetchProfile();
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
+      setError(e?.response?.data?.message || "Failed to update online payment status.");
     }
   };
 
   const handleCashAction = async (orderId: string, action: 'confirm' | 'reject') => {
+    setError("");
     try {
       await api.put(`/bookings/${orderId}/${action}-cash`);
       fetchProfile();
-    } catch (err) {
+    } catch (err: any) {
       console.error(`Failed to ${action} cash payment`, err);
+      setError(err?.response?.data?.message || `Failed to ${action} cash payment.`);
     }
   };
 
@@ -174,6 +186,22 @@ function TailorWallet() {
 
   return (
     <PageShell title="Tailor Wallet" subtitle="Manage your earnings and withdrawals.">
+      {loading ? (
+        <div className="py-20 flex flex-col items-center justify-center text-mocha gap-2">
+          <Loader2 className="h-7 w-7 animate-spin text-gold" />
+          <p className="text-sm">Loading wallet & activity...</p>
+        </div>
+      ) : loadError ? (
+        <Card className="p-6 border-rose-300 bg-rose-50 text-rose-700 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2 text-sm">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>{loadError}</span>
+          </div>
+          <Button size="sm" variant="outline" onClick={fetchProfile}>
+            Retry
+          </Button>
+        </Card>
+      ) : (
       <div className="grid lg:grid-cols-[1fr_400px] gap-6">
         <div className="space-y-6">
           <Card className="p-8 border-0 shadow-luxe bg-gradient-navy-deep text-cream relative overflow-hidden">
@@ -200,8 +228,14 @@ function TailorWallet() {
                 </div>
               </div>
               <div>
-                <p className="text-[10px] text-cream/50 uppercase tracking-widest mb-1">Bank Account</p>
-                <p className="text-xs text-cream/90 font-mono">XXXX-XXXX-9012</p>
+                <p className="text-[10px] text-cream/50 uppercase tracking-widest mb-1">Payout Account</p>
+                <p className="text-xs text-cream/90 font-mono">
+                  {profile?.bankAccount
+                    ? `••••-${String(profile.bankAccount).slice(-4)}`
+                    : profile?.upiId
+                      ? profile.upiId
+                      : "Not linked — settled via verified payout"}
+                </p>
               </div>
             </div>
           </Card>
@@ -235,6 +269,13 @@ function TailorWallet() {
                   Limits: 1 withdrawal per day, max 5 per week.
                 </p>
               </div>
+
+              {success && (
+                <div className="flex items-start gap-2 bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-3 text-emerald-700 text-xs">
+                  <CheckCircle2 className="h-4 w-4 flex-shrink-0" />
+                  {success}
+                </div>
+              )}
 
               {error && (
                 <div className="flex items-start gap-2 bg-rose-500/10 border border-rose-500/20 rounded-xl p-3 text-rose-600 text-xs">
@@ -361,6 +402,7 @@ function TailorWallet() {
           </div>
         </Card>
       </div>
+      )}
     </PageShell>
   );
 }

@@ -29,8 +29,8 @@ export interface User {
 interface AuthContextType {
   user: User | null;
   setUser: (user: User | null) => void;
-  login: (email: string, password: string) => Promise<any>;
-  verify2FALogin: (email: string, otp: string, trustDevice: boolean) => Promise<User>;
+  login: (email: string, password: string, rememberMe?: boolean) => Promise<any>;
+  verify2FALogin: (email: string, otp: string, trustDevice: boolean, rememberMe?: boolean) => Promise<User>;
   updatePreferences: (prefs: Partial<User['preferences']>) => Promise<void>;
   register: (name: string, email: string, password: string, role: string) => Promise<User>;
   sendOtp: (name: string, email: string, password: string, role: string) => Promise<void>;
@@ -44,19 +44,46 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
+function persistSession(data: User, rememberMe = false) {
+  sessionStorage.setItem('tailorarena_user', JSON.stringify(data));
+  if (data.token) {
+    sessionStorage.setItem('tailorarena_token', data.token);
+  }
+  if (rememberMe) {
+    localStorage.setItem('tailorarena_user', JSON.stringify(data));
+    if (data.token) {
+      localStorage.setItem('tailorarena_token', data.token);
+    }
+    if (data.email) {
+      localStorage.setItem('tailorarena_remembered_email', data.email);
+    }
+  } else {
+    localStorage.removeItem('tailorarena_user');
+    localStorage.removeItem('tailorarena_token');
+    localStorage.removeItem('tailorarena_remembered_email');
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const stored = sessionStorage.getItem('tailorarena_user');
-    if (stored) {
-      setUser(JSON.parse(stored));
+    try {
+      const stored =
+        sessionStorage.getItem('tailorarena_user') || localStorage.getItem('tailorarena_user');
+      if (stored) {
+        setUser(JSON.parse(stored));
+      }
+    } catch {
+      sessionStorage.removeItem('tailorarena_user');
+      localStorage.removeItem('tailorarena_user');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }, []);
 
-  const login = async (email: string, password: string) => {
+  const login = async (email: string, password: string, rememberMe = false) => {
     let deviceId = localStorage.getItem('tailorarena_device_id');
     if (!deviceId) {
       deviceId = Math.random().toString(36).substring(2) + Date.now().toString(36);
@@ -66,17 +93,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (data.require2FA) {
       return data;
     }
-    sessionStorage.setItem('tailorarena_user', JSON.stringify(data));
-    sessionStorage.setItem('tailorarena_token', data.token);
+    persistSession(data, rememberMe);
     setUser(data);
     return data;
   };
 
-  const verify2FALogin = async (email: string, otp: string, trustDevice: boolean) => {
+  const verify2FALogin = async (
+    email: string,
+    otp: string,
+    trustDevice: boolean,
+    rememberMe = false
+  ) => {
     const deviceId = localStorage.getItem('tailorarena_device_id');
     const { data } = await api.post('/auth/verify-2fa', { email, otp, deviceId, trustDevice });
-    sessionStorage.setItem('tailorarena_user', JSON.stringify(data));
-    sessionStorage.setItem('tailorarena_token', data.token);
+    persistSession(data, rememberMe);
     setUser(data);
     return data;
   };
@@ -86,14 +116,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (user) {
       const updatedUser = { ...user, preferences: data.preferences };
       sessionStorage.setItem('tailorarena_user', JSON.stringify(updatedUser));
+      if (localStorage.getItem('tailorarena_user')) {
+        localStorage.setItem('tailorarena_user', JSON.stringify(updatedUser));
+      }
       setUser(updatedUser);
     }
   };
 
   const register = async (name: string, email: string, password: string, role: string) => {
     const { data } = await api.post('/auth/register', { name, email, password, role });
-    sessionStorage.setItem('tailorarena_user', JSON.stringify(data));
-    sessionStorage.setItem('tailorarena_token', data.token);
+    persistSession(data, false);
     setUser(data);
     return data;
   };
@@ -104,8 +136,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const verifyOtp = async (email: string, otp: string) => {
     const { data } = await api.post('/auth/verify-otp', { email, otp });
-    sessionStorage.setItem('tailorarena_user', JSON.stringify(data));
-    sessionStorage.setItem('tailorarena_token', data.token);
+    persistSession(data, false);
     setUser(data);
     return data;
   };
@@ -125,6 +156,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = () => {
     sessionStorage.removeItem('tailorarena_user');
     sessionStorage.removeItem('tailorarena_token');
+    localStorage.removeItem('tailorarena_user');
+    localStorage.removeItem('tailorarena_token');
     localStorage.removeItem('onboard_step');
     localStorage.removeItem('onboard_workType');
     localStorage.removeItem('onboard_shopName');
@@ -132,6 +165,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem('onboard_address');
     localStorage.removeItem('onboard_gstin');
     localStorage.removeItem('onboard_contact');
+    localStorage.removeItem('onboard_aadharNumber');
     // Clear out any other residual items to ensure clean state
     localStorage.removeItem('orders_board');
     setUser(null);

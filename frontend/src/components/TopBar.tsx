@@ -12,6 +12,16 @@ import { useAuth } from "@/context/AuthContext";
 import api from "@/lib/api";
 import { Logo } from "./Logo";
 
+function safeJsonParse<T>(raw: string | null, fallback: T): T {
+  if (!raw) return fallback;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 const formatTime = (time: number) => {
   const diffMs = Date.now() - time;
   const diffMins = Math.floor(diffMs / 60000);
@@ -47,16 +57,17 @@ export function TopBar({
 
   const getViewedKey = () => role === "admin" ? "admin_viewed" : role === "tailor" ? "tailor_viewed" : "customer_viewed";
 
+  const [localSearch, setLocalSearch] = useState("");
   const [notifications, setNotifications] = useState<any[]>(() => {
     if (typeof window !== "undefined") {
-      const cached = localStorage.getItem(getStorageKey());
-      let viewed = JSON.parse(localStorage.getItem(getViewedKey()) || "{}");
+      const cached = safeJsonParse<any[] | null>(localStorage.getItem(getStorageKey()), null);
+      let viewed = safeJsonParse<Record<string, number>>(localStorage.getItem(getViewedKey()), {});
       if (Array.isArray(viewed)) viewed = {}; // Handle previous array migration
       
       const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
       
-      if (cached) {
-        return JSON.parse(cached).filter((n: any) => {
+      if (Array.isArray(cached)) {
+        return cached.filter((n: any) => {
           if (viewed[n.id]) {
             if (Date.now() - viewed[n.id] > TWENTY_FOUR_HOURS) return false;
             n.read = true;
@@ -70,7 +81,9 @@ export function TopBar({
     
     // Default system alerts for admin if none exist
     if (role === "admin") {
-      let viewed = typeof window !== "undefined" ? JSON.parse(localStorage.getItem(getViewedKey()) || "{}") : {};
+      let viewed = typeof window !== "undefined"
+        ? safeJsonParse<Record<string, number>>(localStorage.getItem(getViewedKey()), {})
+        : {};
       if (Array.isArray(viewed)) viewed = {};
       const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
       
@@ -87,10 +100,11 @@ export function TopBar({
 
   useEffect(() => {
     const handleStorage = () => {
-      const cached = localStorage.getItem(getStorageKey());
-      const viewed = JSON.parse(localStorage.getItem(getViewedKey()) || "[]");
-      if (cached) {
-        setNotifications(JSON.parse(cached).filter((n: any) => !viewed.includes(n.id)));
+      const cached = safeJsonParse<any[] | null>(localStorage.getItem(getStorageKey()), null);
+      let viewed = safeJsonParse<Record<string, number>>(localStorage.getItem(getViewedKey()), {});
+      if (Array.isArray(viewed)) viewed = {};
+      if (Array.isArray(cached)) {
+        setNotifications(cached.filter((n: any) => !viewed[n.id]));
       }
     };
     window.addEventListener("storage", handleStorage);
@@ -101,7 +115,7 @@ export function TopBar({
     if (!user) return;
     
     const fetchNotifs = () => {
-      let viewed = JSON.parse(localStorage.getItem(getViewedKey()) || "{}");
+      let viewed = safeJsonParse<Record<string, number>>(localStorage.getItem(getViewedKey()), {});
       if (Array.isArray(viewed)) viewed = {};
       const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
 
@@ -244,7 +258,7 @@ export function TopBar({
   const markAsRead = () => {
     if (notifications.length === 0) return;
     
-    let viewed = JSON.parse(localStorage.getItem(getViewedKey()) || "{}");
+    let viewed = safeJsonParse<Record<string, number>>(localStorage.getItem(getViewedKey()), {});
     if (Array.isArray(viewed)) viewed = {};
     
     let changed = false;
@@ -266,7 +280,7 @@ export function TopBar({
   const unreadCount = notifications.filter(n => !n.read).length;
 
   const accountName = user?.name || (role === "admin" ? "Super Admin" : role === "customer" ? "Riya Malhotra" : "Aarav Kapoor");
-  const initials = accountName.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase();
+  const initials = accountName.split(" ").filter(Boolean).map(n => n[0]).join("").slice(0, 2).toUpperCase() || "TA";
 
   const signOut = () => {
     logout();
@@ -277,40 +291,52 @@ export function TopBar({
 
   return (
     <header className="sticky top-0 z-30 glass border-b border-border/50 print:hidden">
-      <div className="flex items-center gap-4 px-6 py-3">
-        <SidebarTrigger className="text-muted-foreground" />
+      <div className="flex items-center gap-3 sm:gap-4 px-4 sm:px-6 py-3">
+        <SidebarTrigger className="text-muted-foreground shrink-0" />
         
         {!isHome && (
           <button 
+            type="button"
             onClick={() => window.history.back()}
-            className="flex items-center justify-center h-8 w-8 rounded-full bg-secondary/40 hover:bg-secondary text-navy transition-colors border border-border/60 shadow-sm"
+            className="flex items-center justify-center h-8 w-8 rounded-full bg-secondary/40 hover:bg-secondary text-navy transition-colors border border-border/60 shadow-sm shrink-0"
             title="Go Back"
+            aria-label="Go Back"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
         )}
 
-        <div className="hidden md:flex items-center gap-3">
-          <div className="md:hidden lg:flex h-9 w-9 rounded-xl bg-cream gold-border items-center justify-center shadow-luxe">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="hidden lg:flex h-9 w-9 rounded-xl bg-cream gold-border items-center justify-center shadow-luxe shrink-0">
             <Logo size={22} />
           </div>
-          <div>
-            <h1 className="font-display text-xl text-navy leading-tight">{title}</h1>
-            {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
+          <div className="min-w-0">
+            <h1 className="font-display text-base sm:text-xl text-navy leading-tight truncate">{title}</h1>
+            {subtitle && <p className="hidden md:block text-xs text-muted-foreground truncate">{subtitle}</p>}
           </div>
         </div>
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex items-center gap-2 sm:gap-3 shrink-0">
           <div className="relative hidden sm:block">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder={searchPlaceholder || "Search…"}
-              {...(onSearchChange
-                ? {
-                    value: searchQuery ?? "",
-                    onChange: (e: React.ChangeEvent<HTMLInputElement>) => onSearchChange(e.target.value),
-                  }
-                : {})}
-              className="pl-9 w-64 bg-background/60 border-border/60 rounded-full h-9"
+              value={onSearchChange ? (searchQuery ?? "") : localSearch}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                if (onSearchChange) onSearchChange(e.target.value);
+                else setLocalSearch(e.target.value);
+              }}
+              onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
+                if (!onSearchChange && e.key === "Enter" && localSearch.trim()) {
+                  const target =
+                    role === "admin"
+                      ? "/admin/users"
+                      : role === "customer"
+                        ? "/customer/discover"
+                        : "/orders";
+                  navigate({ to: target as any });
+                }
+              }}
+              className="pl-9 w-48 lg:w-64 bg-background/60 border-border/60 rounded-full h-9"
             />
           </div>
 
@@ -346,8 +372,10 @@ export function TopBar({
                         navigate({ to: n.type === "verification" ? "/admin/verifications" : "/admin/notifications" });
                       } else if (n.type === "payment" || n.type === "payment_update") {
                         navigate({ to: role === "customer" ? "/customer/notifications" : "/wallet", search: { highlight: n.orderId } } as any);
-                      } else {
+                      } else if (n.orderId) {
                         navigate({ to: role === 'customer' ? `/customer/order/${n.orderId}` : `/order/${n.orderId}` } as any); 
+                      } else {
+                        navigate({ to: role === 'customer' ? '/customer/notifications' : '/notifications' } as any);
                       }
                     }} className={`p-4 border-b border-gold/10 hover:bg-gold/5 transition cursor-pointer ${!n.read ? 'bg-gold/10' : 'bg-white'}`}>
                       <div className="flex justify-between items-start mb-1">

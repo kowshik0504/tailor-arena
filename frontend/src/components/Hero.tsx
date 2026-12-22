@@ -41,7 +41,7 @@ export default function Hero({ phase }: { phase: string }) {
         transition={{ duration: 1, ease: "easeOut" }}
         className="relative z-20 flex flex-col items-center justify-center text-center px-4"
       >
-        <h1 className="text-5xl md:text-8xl font-display font-light tracking-[0.2em] text-gold uppercase">
+        <h1 className="text-4xl sm:text-6xl md:text-8xl font-display font-light tracking-[0.14em] md:tracking-[0.2em] text-gold uppercase">
           Tailor Arena
         </h1>
 
