@@ -68,9 +68,9 @@ const seedTestUsers = async ({ manageConnection = false } = {}) => {
         pincode: '600001',
       },
       rates: [
-        { garmentType: 'Blouse', stitchingCost: 850 },
-        { garmentType: 'Kurti', stitchingCost: 700 },
-        { garmentType: 'Suit', stitchingCost: 2200 },
+        { dressType: 'Blouse', stitchingCost: 850, alterationRate: 250 },
+        { dressType: 'Kurti', stitchingCost: 700, alterationRate: 200 },
+        { dressType: 'Suit', stitchingCost: 2200, alterationRate: 450 },
       ],
       location: { type: 'Point', coordinates: [80.2707, 13.0827] },
     });
