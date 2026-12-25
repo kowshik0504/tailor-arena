@@ -3,43 +3,50 @@ const User = require('../models/User');
 const Booking = require('../models/Booking');
 const PlatformSetting = require('../models/PlatformSetting');
 const AdminAlert = require('../models/AdminAlert');
-
-const nodemailer = require('nodemailer');
+const { escapeRegex } = require('../utils/constants');
+const { wrapEmailHtml, sendMailSafe } = require('../utils/mailer');
 
 const sendEmail = async (email, name, status, reason) => {
-  const transporter = nodemailer.createTransport({
-    service: 'gmail',
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_PASS
-    }
-  });
-
   let subject = '';
-  let text = '';
+  let bodyHtml = '';
 
   if (status === 'approved') {
     subject = 'Your Tailor Arena Account is Approved!';
-    text = `Hello ${name},\n\nYour documents have been verified and your account is approved!\nYou can now access your dashboard and start accepting orders.\n\nWelcome to Tailor Arena!`;
+    bodyHtml = `
+      <h2 style="margin-top: 0;">Hello ${name},</h2>
+      <p style="font-size: 16px; line-height: 1.6; color: #636E72;">Your documents have been verified and your account is <strong>approved</strong>!</p>
+      <p style="font-size: 15px; line-height: 1.6; color: #636E72;">You can now access your dashboard and start accepting orders. Welcome to Tailor Arena!</p>
+    `;
   } else if (status === 'changes_requested') {
     subject = 'Tailor Arena - Action Required for Verification';
-    text = `Hello ${name},\n\nWe reviewed your documents but need some changes before we can approve your account.\n\nAdmin Feedback:\n"${reason}"\n\nPlease log in to your account and re-upload the correct documents.\n\nThanks,\nTailor Arena Team`;
+    bodyHtml = `
+      <h2 style="margin-top: 0;">Hello ${name},</h2>
+      <p style="font-size: 16px; line-height: 1.6; color: #636E72;">We reviewed your documents but need some changes before we can approve your account.</p>
+      <div style="background-color: #FFFBEB; padding: 18px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #D97706;">
+        <p style="margin: 0;"><strong>Admin Feedback:</strong> ${reason}</p>
+      </div>
+      <p style="font-size: 15px; line-height: 1.6; color: #636E72;">Please log in to your account and re-upload the correct documents.</p>
+    `;
   } else if (status === 'rejected') {
     subject = 'Tailor Arena - Account Rejected';
-    text = `Hello ${name},\n\nUnfortunately, your verification was rejected.\n\nReason:\n"${reason}"\n\nIf you believe this is a mistake, please contact support.\n\nThanks,\nTailor Arena Team`;
+    bodyHtml = `
+      <h2 style="margin-top: 0;">Hello ${name},</h2>
+      <p style="font-size: 16px; line-height: 1.6; color: #636E72;">Unfortunately, your verification was rejected.</p>
+      <div style="background-color: #FFF5F5; padding: 18px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #E53E3E;">
+        <p style="margin: 0;"><strong>Reason:</strong> ${reason}</p>
+      </div>
+      <p style="font-size: 15px; line-height: 1.6; color: #636E72;">If you believe this is a mistake, please contact support.</p>
+    `;
+  } else {
+    return;
   }
 
-  try {
-    await transporter.sendMail({
-      from: `"Tailor Arena Admin" <${process.env.EMAIL_USER}>`,
-      to: email,
-      subject,
-      text
-    });
-    console.log(`Real email sent successfully to ${email}`);
-  } catch (err) {
-    console.error('Error sending email:', err);
-  }
+  await sendMailSafe({
+    from: `"Tailor Arena Admin" <${process.env.EMAIL_USER || 'noreply@tailorarena.in'}>`,
+    to: email,
+    subject,
+    html: wrapEmailHtml({ bodyHtml })
+  });
 };
 
 exports.getSystemHealth = async (req, res) => {
@@ -313,7 +320,7 @@ exports.getUsers = async (req, res) => {
       filter.role = role.toLowerCase();
     }
     if (search) {
-      const regex = new RegExp(search, 'i');
+      const regex = new RegExp(escapeRegex(search), 'i');
       filter.$or = [{ name: regex }, { email: regex }];
     }
 
@@ -567,13 +574,52 @@ exports.getSettings = async (req, res) => {
   }
 };
 
+const ALLOWED_SETTING_FIELDS = [
+  'platformName',
+  'tagline',
+  'commissionRate',
+  'registrationFee',
+  'supportEmail',
+  'supportPhone',
+  'maintenanceMode',
+  'autoApproveVerified',
+  'freemiumTailorDays',
+  'freemiumCustomerDays',
+  'bookingServiceCharge',
+  'premiumBookingAddon',
+  'payoutCycleDays',
+  'requireGovtId',
+  'requireShopPhoto',
+  'requireMachinePhoto',
+  'autoFlagChargebacks',
+  'mandatoryCustomerOtp'
+];
+
+const ALLOWED_NOTIFICATION_FIELDS = [
+  'newTailors',
+  'newCustomers',
+  'verifications',
+  'paymentFailures',
+  'suspiciousActivity',
+  'changeRequests'
+];
+
 exports.updateSettings = async (req, res) => {
   try {
-    const payload = { ...req.body };
-    delete payload._id;
-    delete payload.__v;
-    delete payload.createdAt;
-    delete payload.updatedAt;
+    const payload = {};
+    for (const key of ALLOWED_SETTING_FIELDS) {
+      if (req.body[key] !== undefined) {
+        payload[key] = req.body[key];
+      }
+    }
+
+    if (req.body.notifications && typeof req.body.notifications === 'object') {
+      for (const nKey of ALLOWED_NOTIFICATION_FIELDS) {
+        if (req.body.notifications[nKey] !== undefined) {
+          payload[`notifications.${nKey}`] = req.body.notifications[nKey];
+        }
+      }
+    }
 
     const settings = await PlatformSetting.findOneAndUpdate(
       {},

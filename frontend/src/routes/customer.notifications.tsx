@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
 import api from "@/lib/api";
+import { formatRelativeTime } from "@/lib/format";
 
 export const Route = createFileRoute("/customer/notifications")({ component: Notifications });
 
@@ -26,17 +27,6 @@ type NotifItem = {
 };
 
 const READ_STORAGE_KEY = "customer_notif_read_ids";
-
-function formatRelative(ts: number): string {
-  const diffMins = Math.max(0, Math.floor((Date.now() - ts) / 60000));
-  if (diffMins < 1) return "Just now";
-  if (diffMins < 60) return `${diffMins}m ago`;
-  const diffHrs = Math.floor(diffMins / 60);
-  if (diffHrs < 24) return `${diffHrs}h ago`;
-  const diffDays = Math.floor(diffHrs / 24);
-  if (diffDays === 1) return "Yesterday";
-  return `${diffDays} days ago`;
-}
 
 function Notifications() {
   const [items, setItems] = useState<NotifItem[]>([]);
@@ -77,7 +67,7 @@ function Notifications() {
               o.cashRequestStatus === "approved"
                 ? `${tName} confirmed receiving your cash payment for ${orderCode}.`
                 : `${tName} declined the cash handover request for ${orderCode}.`,
-            time: formatRelative(ts),
+            time: formatRelativeTime(ts),
             timestamp: ts,
             to: "/customer/order/$id",
             params: { id: o._id },
@@ -94,7 +84,7 @@ function Notifications() {
               o.onlinePaymentStatus === "approved"
                 ? `${tName} verified your online payment for ${orderCode}.`
                 : `${tName} could not confirm your online payment for ${orderCode}.`,
-            time: formatRelative(ts),
+            time: formatRelativeTime(ts),
             timestamp: ts,
             to: "/customer/order/$id",
             params: { id: o._id },
@@ -108,7 +98,7 @@ function Notifications() {
             tint: "bg-gradient-gold text-navy-deep",
             title: "Design Request Accepted",
             body: `${tName} accepted your custom design request (${o.dressType}). Tap to start chatting!`,
-            time: formatRelative(ts),
+            time: formatRelativeTime(ts),
             timestamp: ts,
             to: "/customer/chat",
             search: { tailorId: tId },
@@ -125,7 +115,7 @@ function Notifications() {
               tint: "bg-sky-100 text-sky-800",
               title: "Booking Confirmed",
               body: `${tName} confirmed your ${o.dressType} appointment (${dateLabel} · ${o.timeSlot}).`,
-              time: formatRelative(ts),
+              time: formatRelativeTime(ts),
               timestamp: ts,
               to: "/customer/order/$id",
               params: { id: o._id },
@@ -137,7 +127,7 @@ function Notifications() {
               tint: "bg-navy/10 text-navy",
               title: "Stitching Started",
               body: `${tName} has started crafting your ${o.dressType} (${orderCode}).`,
-              time: formatRelative(ts),
+              time: formatRelativeTime(ts),
               timestamp: ts,
               to: "/customer/order/$id",
               params: { id: o._id },
@@ -149,7 +139,7 @@ function Notifications() {
               tint: "bg-emerald-100 text-emerald-800",
               title: "Ready for Pickup",
               body: `${tName}: your ${o.dressType} (${orderCode}) is complete and ready.`,
-              time: formatRelative(ts),
+              time: formatRelativeTime(ts),
               timestamp: ts,
               to: "/customer/order/$id",
               params: { id: o._id },
@@ -161,7 +151,7 @@ function Notifications() {
               tint: "bg-emerald-100 text-emerald-800",
               title: "Order Delivered",
               body: `Your ${o.dressType} (${orderCode}) from ${tName} has been handed over.`,
-              time: formatRelative(ts),
+              time: formatRelativeTime(ts),
               timestamp: ts,
               to: "/customer/order/$id",
               params: { id: o._id },
@@ -176,7 +166,7 @@ function Notifications() {
                 o.delayReason
                   ? `${tName} updated ${o.dressType} (${orderCode}): ${o.delayReason}`
                   : `${tName} requested a brief update on ${o.dressType} (${orderCode}).`,
-              time: formatRelative(ts),
+              time: formatRelativeTime(ts),
               timestamp: ts,
               to: "/customer/order/$id",
               params: { id: o._id },
@@ -188,7 +178,7 @@ function Notifications() {
               tint: "bg-rose-100 text-rose-700",
               title: "Booking Cancelled",
               body: `Your booking for ${o.dressType} (${orderCode}) with ${tName} was cancelled.`,
-              time: formatRelative(ts),
+              time: formatRelativeTime(ts),
               timestamp: ts,
               to: "/customer/order/$id",
               params: { id: o._id },
@@ -200,7 +190,7 @@ function Notifications() {
               tint: "bg-amber-100 text-amber-800",
               title: "Booking Submitted",
               body: `Waiting for ${tName} to review your ${o.dressType} request (${orderCode}).`,
-              time: formatRelative(ts),
+              time: formatRelativeTime(ts),
               timestamp: ts,
               to: "/customer/order/$id",
               params: { id: o._id },

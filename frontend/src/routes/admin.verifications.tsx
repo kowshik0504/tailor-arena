@@ -19,6 +19,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import api, { assetUrl } from "@/lib/api";
+import { StatCard } from "@/components/common/StatCard";
 
 export const Route = createFileRoute("/admin/verifications")({
   component: VerificationCenter,
@@ -265,22 +266,22 @@ function VerificationCenter() {
       )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Stat
+        <StatCard
           label="Pending"
           value={String(pendingCount)}
           tint="bg-gradient-gold text-navy-deep"
         />
-        <Stat
+        <StatCard
           label="Changes requested"
           value={String(changesCount)}
           tint="bg-gradient-navy text-cream"
         />
-        <Stat
+        <StatCard
           label="Approved"
           value={String(approvedCount)}
           tint="bg-gradient-cream text-navy"
         />
-        <Stat
+        <StatCard
           label="Missing docs"
           value={String(flaggedCount)}
           tint="bg-rose-100 text-rose-800"
@@ -739,24 +740,5 @@ function VerificationCenter() {
         </div>
       )}
     </PageShell>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  tint,
-}: {
-  label: string;
-  value: string;
-  tint: string;
-}) {
-  return (
-    <Card className={`p-5 border-0 shadow-luxe ${tint}`}>
-      <p className="text-[10px] uppercase tracking-[0.22em] opacity-75">
-        {label}
-      </p>
-      <p className="font-display text-3xl mt-2">{value}</p>
-    </Card>
   );
 }

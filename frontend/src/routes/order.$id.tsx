@@ -1,11 +1,11 @@
-﻿import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+﻿import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { PageShell } from "@/components/TopBar";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { CalendarDays, Clock, Check, X, AlertCircle, Phone, Mail, User, Image as ImageIcon, Ruler, Scissors, Banknote, ArrowLeft, CreditCard, Printer, Loader2, PackageCheck } from "lucide-react";
+import { CalendarDays, Check, X, AlertCircle, Phone, Mail, Image as ImageIcon, Ruler, Scissors, ArrowLeft, CreditCard, Printer, Loader2, PackageCheck } from "lucide-react";
 import api, { apiUrl, assetUrl } from "@/lib/api";
 
 export const Route = createFileRoute("/order/$id")({

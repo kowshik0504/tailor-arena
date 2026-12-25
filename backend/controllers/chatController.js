@@ -1,6 +1,5 @@
 const Chat = require('../models/Chat');
 const TailorProfile = require('../models/TailorProfile');
-const notificationService = require('../services/notificationService');
 
 exports.getCustomerChats = async (req, res) => {
   try {
@@ -100,7 +99,8 @@ exports.getOrCreateChat = async (req, res) => {
 exports.addMessage = async (req, res) => {
   try {
     const { chatId } = req.params;
-    const { from, text, image, time, isAi, system, requiresAction } = req.body;
+    const { text, image, time, isAi, system, requiresAction } = req.body;
+    const from = req.user?.role === 'tailor' ? 'tailor' : 'customer';
     
     const chat = await Chat.findById(chatId).populate('customer').populate({ path: 'tailor', populate: { path: 'user' } });
     if (!chat) return res.status(404).json({ message: 'Chat not found' });

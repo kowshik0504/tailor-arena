@@ -10,6 +10,7 @@ import { useRouterState, useNavigate, Link } from "@tanstack/react-router";
 import { roleFromPath, roleMeta } from "@/lib/role";
 import { useAuth } from "@/context/AuthContext";
 import api from "@/lib/api";
+import { formatTime } from "@/lib/format";
 import { Logo } from "./Logo";
 
 function safeJsonParse<T>(raw: string | null, fallback: T): T {
@@ -21,18 +22,6 @@ function safeJsonParse<T>(raw: string | null, fallback: T): T {
     return fallback;
   }
 }
-
-const formatTime = (time: number) => {
-  const diffMs = Date.now() - time;
-  const diffMins = Math.floor(diffMs / 60000);
-  const diffHours = Math.floor(diffMins / 60);
-
-  if (diffMins < 1) return "Just now";
-  if (diffMins < 60) return `${diffMins}m ago`;
-  if (diffHours < 24) return `${diffHours}h ago`;
-  
-  return new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-};
 
 export function TopBar({
   title,
@@ -289,6 +278,21 @@ export function TopBar({
 
   const isHome = pathname === meta.homePath || pathname === meta.homePath + "/";
 
+  const handleNotificationSelect = (n: any) => {
+    markAsRead();
+    if (n.link) {
+      navigate({ to: n.link as any });
+    } else if (role === "admin") {
+      navigate({ to: n.type === "verification" ? "/admin/verifications" : "/admin/notifications" });
+    } else if (n.type === "payment" || n.type === "payment_update") {
+      navigate({ to: role === "customer" ? "/customer/notifications" : "/wallet", search: { highlight: n.orderId } } as any);
+    } else if (n.orderId) {
+      navigate({ to: role === "customer" ? `/customer/order/${n.orderId}` : `/order/${n.orderId}` } as any);
+    } else {
+      navigate({ to: role === "customer" ? "/customer/notifications" : "/notifications" } as any);
+    }
+  };
+
   return (
     <header className="sticky top-0 z-30 glass border-b border-border/50 print:hidden">
       <div className="flex items-center gap-3 sm:gap-4 px-4 sm:px-6 py-3">
@@ -347,7 +351,11 @@ export function TopBar({
 
           <DropdownMenu onOpenChange={(open) => { if(!open) markAsRead(); }}>
             <DropdownMenuTrigger asChild>
-              <button className="relative h-9 w-9 rounded-full bg-secondary/70 flex items-center justify-center border border-border/60 hover:bg-accent transition">
+              <button
+                type="button"
+                aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"}
+                className="relative h-9 w-9 rounded-full bg-secondary/70 flex items-center justify-center border border-border/60 hover:bg-accent transition"
+              >
                 <Bell className="h-4 w-4 text-navy" />
                 {unreadCount > 0 && (
                   <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-rose-500 animate-pulse border border-cream" />
@@ -364,20 +372,19 @@ export function TopBar({
                   <div className="p-6 text-center text-mocha/70 text-sm">No new notifications</div>
                 ) : (
                   notifications.map((n, i) => (
-                    <div key={i} onClick={() => { 
-                      markAsRead(); 
-                      if (n.link) {
-                        navigate({ to: n.link as any });
-                      } else if (role === "admin") {
-                        navigate({ to: n.type === "verification" ? "/admin/verifications" : "/admin/notifications" });
-                      } else if (n.type === "payment" || n.type === "payment_update") {
-                        navigate({ to: role === "customer" ? "/customer/notifications" : "/wallet", search: { highlight: n.orderId } } as any);
-                      } else if (n.orderId) {
-                        navigate({ to: role === 'customer' ? `/customer/order/${n.orderId}` : `/order/${n.orderId}` } as any); 
-                      } else {
-                        navigate({ to: role === 'customer' ? '/customer/notifications' : '/notifications' } as any);
-                      }
-                    }} className={`p-4 border-b border-gold/10 hover:bg-gold/5 transition cursor-pointer ${!n.read ? 'bg-gold/10' : 'bg-white'}`}>
+                    <div
+                      key={i}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => handleNotificationSelect(n)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          handleNotificationSelect(n);
+                        }
+                      }}
+                      className={`p-4 border-b border-gold/10 hover:bg-gold/5 transition cursor-pointer ${!n.read ? 'bg-gold/10' : 'bg-white'}`}
+                    >
                       <div className="flex justify-between items-start mb-1">
                         <p className="text-sm font-medium text-navy">{n.title}</p>
                         <span className="text-[10px] text-mocha shrink-0 ml-4">{n.time}</span>
@@ -392,7 +399,11 @@ export function TopBar({
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="h-9 w-9 rounded-full bg-gradient-gold gold-border flex items-center justify-center text-xs font-semibold text-navy-deep shadow-luxe">
+              <button
+                type="button"
+                aria-label={`Account menu for ${accountName}`}
+                className="h-9 w-9 rounded-full bg-gradient-gold gold-border flex items-center justify-center text-xs font-semibold text-navy-deep shadow-luxe"
+              >
                 {initials}
               </button>
             </DropdownMenuTrigger>

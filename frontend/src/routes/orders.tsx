@@ -4,7 +4,6 @@ import { PageShell } from "@/components/TopBar";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -328,6 +327,7 @@ function Orders() {
                           <button
                             type="button"
                             title="Open full order page"
+                            aria-label="Open full order page"
                             onClick={(e) => { e.stopPropagation(); navigate({ to: "/order/$id", params: { id: item.id } }); }}
                             className="h-6 w-6 rounded-full hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-navy transition"
                           >
@@ -559,7 +559,7 @@ function OrderDetail({
               <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Design reference</p>
             </div>
             {order.designImg && !order.designImg.includes("linear-gradient") ? (
-              <img src={assetUrl(order.designImg)} alt={order.garment} className="rounded-xl h-36 w-full object-cover shadow-luxe" />
+              <img src={assetUrl(order.designImg)} alt={order.garment} loading="lazy" decoding="async" className="rounded-xl h-36 w-full object-cover shadow-luxe" />
             ) : (
               <div className="rounded-xl h-32 shadow-luxe bg-gradient-soft" style={order.designImg ? { background: order.designImg } : undefined} />
             )}
@@ -604,7 +604,7 @@ function OrderDetail({
                       : "bg-background border border-gold/60 rounded-bl-sm"
                   }`}>
                     {m.image && (
-                      <img src={m.image} alt="" className="rounded-lg mb-1 max-h-48 object-cover" />
+                      <img src={m.image} alt="Order chat attachment" loading="lazy" decoding="async" className="rounded-lg mb-1 max-h-48 object-cover" />
                     )}
                     {m.text && <p className="text-sm leading-relaxed">{m.text}</p>}
                     <p className={`text-[10px] mt-0.5 ${mine ? "opacity-60" : "text-muted-foreground"}`}>{m.time}</p>

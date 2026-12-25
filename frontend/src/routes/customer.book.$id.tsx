@@ -581,15 +581,50 @@ function BookTailor() {
               <div>
                 <label className="text-[11px] uppercase tracking-wider text-mocha mb-3 block">Measurements</label>
                 <div className="grid sm:grid-cols-3 gap-3">
-                  <div onClick={() => { setMeasurement("visit"); setSelectedProfileId(null); }} className={`p-4 rounded-xl border cursor-pointer transition-all flex flex-col items-center justify-center text-center gap-2 ${measurement === "visit" ? "border-gold bg-gold/5 shadow-glow" : "border-border bg-white hover:border-gold/40"}`}>
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => { setMeasurement("visit"); setSelectedProfileId(null); }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setMeasurement("visit");
+                        setSelectedProfileId(null);
+                      }
+                    }}
+                    className={`p-4 rounded-xl border cursor-pointer transition-all flex flex-col items-center justify-center text-center gap-2 ${measurement === "visit" ? "border-gold bg-gold/5 shadow-glow" : "border-border bg-white hover:border-gold/40"}`}
+                  >
                     <MapPin className="h-5 w-5 text-navy/70" />
                     <span className="font-medium text-navy text-sm">I'll visit the shop</span>
                   </div>
-                  <div onClick={() => setMeasurement("saved")} className={`p-4 rounded-xl border cursor-pointer transition-all flex flex-col items-center justify-center text-center gap-2 ${measurement === "saved" ? "border-gold bg-gold/5 shadow-glow" : "border-border bg-white hover:border-gold/40"}`}>
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setMeasurement("saved")}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setMeasurement("saved");
+                      }
+                    }}
+                    className={`p-4 rounded-xl border cursor-pointer transition-all flex flex-col items-center justify-center text-center gap-2 ${measurement === "saved" ? "border-gold bg-gold/5 shadow-glow" : "border-border bg-white hover:border-gold/40"}`}
+                  >
                     <Search className="h-5 w-5 text-navy/70" />
                     <span className="font-medium text-navy text-sm">Use saved profiles</span>
                   </div>
-                  <div onClick={() => { setMeasurement("upload"); setSelectedProfileId(null); }} className={`p-4 rounded-xl border cursor-pointer transition-all flex flex-col items-center justify-center text-center gap-2 ${measurement === "upload" ? "border-gold bg-gold/5 shadow-glow" : "border-border bg-white hover:border-gold/40"}`}>
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => { setMeasurement("upload"); setSelectedProfileId(null); }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setMeasurement("upload");
+                        setSelectedProfileId(null);
+                      }
+                    }}
+                    className={`p-4 rounded-xl border cursor-pointer transition-all flex flex-col items-center justify-center text-center gap-2 ${measurement === "upload" ? "border-gold bg-gold/5 shadow-glow" : "border-border bg-white hover:border-gold/40"}`}
+                  >
                     <Upload className="h-5 w-5 text-navy/70" />
                     <span className="font-medium text-navy text-sm">Upload existing</span>
                   </div>
@@ -616,7 +651,15 @@ function BookTailor() {
                       savedMeasurements.map((m) => (
                         <div
                           key={m.id}
+                          role="button"
+                          tabIndex={0}
                           onClick={() => setSelectedProfileId(m.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setSelectedProfileId(m.id);
+                            }
+                          }}
                           className={`p-3 rounded-lg border cursor-pointer transition-all flex items-start justify-between ${selectedProfileId === m.id ? "bg-gold/10 border-gold" : "bg-white border-border hover:border-gold/40"}`}
                         >
                           <div>
@@ -641,10 +684,32 @@ function BookTailor() {
               <div>
                 <label className="text-[11px] uppercase tracking-wider text-mocha mb-3 block">Fabric</label>
                 <div className="grid sm:grid-cols-2 gap-3 mb-3">
-                  <div onClick={() => setFabric("own")} className={`p-4 rounded-xl border cursor-pointer transition-all ${fabric === "own" ? "border-gold bg-gold/5" : "border-border bg-white hover:border-gold/40"}`}>
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setFabric("own")}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setFabric("own");
+                      }
+                    }}
+                    className={`p-4 rounded-xl border cursor-pointer transition-all ${fabric === "own" ? "border-gold bg-gold/5" : "border-border bg-white hover:border-gold/40"}`}
+                  >
                     <span className="font-medium text-navy text-sm">I have my own fabric</span>
                   </div>
-                  <div onClick={() => setFabric("tailor")} className={`p-4 rounded-xl border cursor-pointer transition-all ${fabric === "tailor" ? "border-gold bg-gold/5" : "border-border bg-white hover:border-gold/40"}`}>
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setFabric("tailor")}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setFabric("tailor");
+                      }
+                    }}
+                    className={`p-4 rounded-xl border cursor-pointer transition-all ${fabric === "tailor" ? "border-gold bg-gold/5" : "border-border bg-white hover:border-gold/40"}`}
+                  >
                     <span className="font-medium text-navy text-sm">I need fabric from tailor</span>
                   </div>
                 </div>

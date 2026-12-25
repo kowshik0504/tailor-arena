@@ -30,6 +30,7 @@ import {
 } from "recharts";
 import { useState, useEffect, useCallback } from "react";
 import api from "@/lib/api";
+import { StatCard } from "@/components/common/StatCard";
 import {
   Dialog,
   DialogContent,
@@ -248,46 +249,46 @@ function AdminPayments() {
           )}
 
           <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-            <Stat
+            <StatCard
               icon={<Users className="h-5 w-5" />}
               label="Customer Payments"
               value={kpis?.customerPayments ?? "₹0"}
-              trend="this week"
+              hint="this week"
               tint="bg-gradient-navy text-cream"
             />
-            <Stat
+            <StatCard
               icon={<Scissors className="h-5 w-5" />}
               label="Tailor Payouts"
               value={kpis?.tailorPayouts ?? "₹0"}
-              trend="80% rev share"
+              hint="80% rev share"
               tint="bg-gradient-cream text-navy"
             />
-            <Stat
+            <StatCard
               icon={<Sparkles className="h-5 w-5" />}
               label="Activation Fees"
               value={kpis?.activationFees ?? "₹0"}
-              trend="Lifetime"
+              hint="Lifetime"
               tint="bg-gradient-champagne text-navy"
             />
-            <Stat
+            <StatCard
               icon={<CreditCard className="h-5 w-5" />}
               label="Subscription Revenue"
               value={kpis?.subscriptionRevenue ?? "₹0"}
-              trend="Not active"
+              hint="Not active"
               tint="bg-gradient-gold text-navy-deep"
             />
-            <Stat
+            <StatCard
               icon={<Clock className="h-5 w-5" />}
               label="Pending Payments"
               value={kpis?.pendingPayments ?? "₹0"}
-              trend="Open bookings"
+              hint="Open bookings"
               tint="bg-cream"
             />
-            <Stat
+            <StatCard
               icon={<Wallet className="h-5 w-5" />}
               label="Completed (week)"
               value={String(kpis?.completedWeek ?? 0)}
-              trend="Transactions"
+              hint="Transactions"
               tint="bg-cream"
             />
           </div>
@@ -548,18 +549,5 @@ function AdminPayments() {
         </PageShell>
       </div>
     </>
-  );
-}
-
-function Stat({ icon, label, value, trend, tint }: any) {
-  return (
-    <Card className={`p-5 border-0 shadow-luxe ${tint}`}>
-      {icon}
-      <p className="text-[10px] uppercase tracking-[0.22em] mt-3 opacity-75">
-        {label}
-      </p>
-      <p className="font-display text-2xl mt-1">{value}</p>
-      <p className="text-[11px] mt-1 opacity-70">{trend}</p>
-    </Card>
   );
 }

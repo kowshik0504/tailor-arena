@@ -19,6 +19,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import api from "@/lib/api";
+import { StatCard } from "@/components/common/StatCard";
 
 export const Route = createFileRoute("/admin/orders")({
   component: AdminOrders,
@@ -123,22 +124,22 @@ function AdminOrders() {
       subtitle="Every order across every atelier — filter by status, garment, or participant."
     >
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Stat
+        <StatCard
           label="Total orders"
           value={String(orders.length)}
           tint="bg-gradient-navy text-cream"
         />
-        <Stat
+        <StatCard
           label="Active pipeline"
           value={String(activeCount)}
           tint="bg-gradient-gold text-navy-deep"
         />
-        <Stat
+        <StatCard
           label="Completed"
           value={String(completedCount)}
           tint="bg-gradient-cream text-navy"
         />
-        <Stat
+        <StatCard
           label="Gross order value"
           value={`₹${totalValue.toLocaleString("en-IN")}`}
           tint="bg-champagne text-navy"
@@ -377,24 +378,5 @@ function Row({ label, value }: { label: string; value: string }) {
         {value}
       </span>
     </div>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  tint,
-}: {
-  label: string;
-  value: string;
-  tint: string;
-}) {
-  return (
-    <Card className={`p-5 border-0 shadow-luxe ${tint}`}>
-      <p className="text-[10px] uppercase tracking-[0.22em] opacity-75">
-        {label}
-      </p>
-      <p className="font-display text-3xl mt-2">{value}</p>
-    </Card>
   );
 }

@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
   Store, Home, ArrowLeft, ArrowRight, Building2, MapPin, Map, Navigation,
-  Upload, FileText, Camera, Image as ImageIcon, Check, Mail, Phone, Sparkles, Rocket, Loader2,
+  Upload, FileText, Camera, Image as ImageIcon, Check, Mail, Phone, Sparkles, Loader2,
   Shield, CreditCard, AlertCircle, User
 } from "lucide-react";
 import api from "@/lib/api";

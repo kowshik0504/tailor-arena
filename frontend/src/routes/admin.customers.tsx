@@ -16,6 +16,7 @@ import {
   MapPin,
 } from "lucide-react";
 import api from "@/lib/api";
+import { StatCard } from "@/components/common/StatCard";
 
 export const Route = createFileRoute("/admin/customers")({
   component: AdminCustomers,
@@ -81,22 +82,22 @@ function AdminCustomers() {
       subtitle="Lifetime value, order frequency, and directory of registered customers."
     >
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Stat
+        <StatCard
           label="Total customers"
           value={String(customers.length)}
           tint="bg-gradient-navy text-cream"
         />
-        <Stat
+        <StatCard
           label="With bookings"
           value={String(activeOrdering)}
           tint="bg-gradient-gold text-navy-deep"
         />
-        <Stat
+        <StatCard
           label="Total orders"
           value={String(totalOrders)}
           tint="bg-gradient-cream text-navy"
         />
-        <Stat
+        <StatCard
           label="Total spend"
           value={`₹${totalSpent.toLocaleString("en-IN")}`}
           tint="bg-champagne text-navy"
@@ -240,24 +241,5 @@ function AdminCustomers() {
         )}
       </Card>
     </PageShell>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  tint,
-}: {
-  label: string;
-  value: string;
-  tint: string;
-}) {
-  return (
-    <Card className={`p-5 border-0 shadow-luxe ${tint}`}>
-      <p className="text-[10px] uppercase tracking-[0.22em] opacity-75">
-        {label}
-      </p>
-      <p className="font-display text-3xl mt-2">{value}</p>
-    </Card>
   );
 }

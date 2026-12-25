@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import api, { apiUrl } from "@/lib/api";
+import { formatInr } from "@/lib/format";
 import { useAuth } from "@/context/AuthContext";
 
 export const Route = createFileRoute("/billing")({ component: Billing });
@@ -51,10 +52,6 @@ const stateTint: Record<string, string> = {
   Pending: "bg-gradient-gold text-primary",
   Overdue: "bg-terracotta text-background",
 };
-
-function formatCurrency(val: number) {
-  return "₹" + val.toLocaleString("en-IN", { maximumFractionDigits: 0 });
-}
 
 function mapBookingToInvoice(b: any): Invoice {
   const total = Number(b.amount || 0);
@@ -96,7 +93,7 @@ function mapBookingToInvoice(b: any): Invoice {
     phone: b.customer?.phone || "Not provided",
     targetDate: dueDate ? dueDate.toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : undefined,
     date: dateStr,
-    amt: formatCurrency(total),
+    amt: formatInr(total),
     state: isPaid ? "Paid" : isOverdue ? "Overdue" : "Pending",
     payments,
     items: [
@@ -269,7 +266,7 @@ function Billing() {
             <div className="flex items-center gap-2 mb-2 opacity-80 text-sm">
               <Wallet className="h-4 w-4" /> Available Wallet Balance
             </div>
-            <div className="font-display text-4xl">{formatCurrency(walletBalance)}</div>
+            <div className="font-display text-4xl">{formatInr(walletBalance)}</div>
             <p className="text-[10px] mt-2 opacity-60">*Withdraw up to 1 time/day, 5 times/week.</p>
           </div>
           <Button
@@ -306,7 +303,7 @@ function Billing() {
                     className="flex items-center justify-between px-3 py-2 rounded-xl bg-secondary/40 text-xs"
                   >
                     <div>
-                      <p className="font-semibold text-navy">{formatCurrency(Number(w.amount || 0))}</p>
+                      <p className="font-semibold text-navy">{formatInr(Number(w.amount || 0))}</p>
                       <p className="text-[10px] text-muted-foreground">
                         {w.date ? new Date(w.date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "Recent"}
                       </p>
@@ -384,7 +381,7 @@ function Billing() {
                         </Badge>
                         {active.payments.map((p, idx) => (
                           <Badge key={idx} variant="outline" className="border-gold/60 text-[10px] rounded-full text-mocha">
-                            {formatCurrency(p.amount)} {p.method}
+                            {formatInr(p.amount)} {p.method}
                           </Badge>
                         ))}
                       </div>
@@ -406,8 +403,8 @@ function Billing() {
                           <tr key={idx} className="border-t border-gold/40">
                             <td className="px-5 py-3">{it.desc}</td>
                             <td className="text-right px-5 py-3">{it.qty}</td>
-                            <td className="text-right px-5 py-3">{formatCurrency(it.rate)}</td>
-                            <td className="text-right px-5 py-3 font-semibold">{formatCurrency(it.amt)}</td>
+                            <td className="text-right px-5 py-3">{formatInr(it.rate)}</td>
+                            <td className="text-right px-5 py-3 font-semibold">{formatInr(it.amt)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -415,23 +412,23 @@ function Billing() {
                     <div className="border-t border-gold/60 p-5 space-y-1 text-sm">
                       <div className="flex justify-between text-muted-foreground">
                         <span>Subtotal</span>
-                        <span>{formatCurrency(active.subtotal)}</span>
+                        <span>{formatInr(active.subtotal)}</span>
                       </div>
                       {active.discount > 0 && (
                         <div className="flex justify-between text-muted-foreground">
                           <span>Discount</span>
-                          <span>−{formatCurrency(active.discount)}</span>
+                          <span>−{formatInr(active.discount)}</span>
                         </div>
                       )}
                       {active.remaining > 0 && (
                         <div className="flex justify-between text-rose-600">
                           <span>Remaining Balance</span>
-                          <span>{formatCurrency(active.remaining)}</span>
+                          <span>{formatInr(active.remaining)}</span>
                         </div>
                       )}
                       <div className="flex justify-between font-display text-xl mt-2">
                         <span>Total</span>
-                        <span>{formatCurrency(active.total)}</span>
+                        <span>{formatInr(active.total)}</span>
                       </div>
                     </div>
                   </div>
@@ -518,7 +515,7 @@ function Billing() {
                   onClick={() => setShowPending(true)}
                 >
                   <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Pending balance</p>
-                  <p className="font-display text-3xl">{formatCurrency(pendingTotal)}</p>
+                  <p className="font-display text-3xl">{formatInr(pendingTotal)}</p>
                   <p className="text-xs text-muted-foreground mt-1">Across {pendingList.length} orders</p>
                   <p className="text-[9px] uppercase tracking-wider text-navy mt-3 flex items-center gap-1 font-medium">
                     Click to manage & remind <Send className="h-3 w-3" />
@@ -591,7 +588,7 @@ function Billing() {
             </div>
             <form onSubmit={handleWithdrawSubmit} className="p-6 space-y-4">
               <p className="text-xs text-mocha">
-                Available Balance: <strong className="text-navy">{formatCurrency(walletBalance)}</strong>
+                Available Balance: <strong className="text-navy">{formatInr(walletBalance)}</strong>
               </p>
               <input
                 type="number"
@@ -653,10 +650,10 @@ function Billing() {
                       </div>
                       <div className="text-right">
                         <p className="font-semibold text-navy">
-                          {formatCurrency(p.amount)}
+                          {formatInr(p.amount)}
                           {p.otherSplits.length > 0 && (
                             <span className="text-muted-foreground text-xs font-normal ml-1">
-                              ({p.otherSplits.map((s) => `${formatCurrency(s.amount)} ${s.method}`).join(", ")})
+                              ({p.otherSplits.map((s) => `${formatInr(s.amount)} ${s.method}`).join(", ")})
                             </span>
                           )}
                         </p>
@@ -667,7 +664,7 @@ function Billing() {
 
                   <div className="pt-4 mt-2 border-t border-gold/40 flex items-center justify-between font-display text-lg text-navy-deep">
                     <span>Total {showMethod} Received</span>
-                    <span>{formatCurrency(methodPayments.total)}</span>
+                    <span>{formatInr(methodPayments.total)}</span>
                   </div>
                 </div>
               )}
@@ -683,7 +680,7 @@ function Billing() {
             <div className="flex items-center justify-between p-6 pb-4 border-b border-gold/20">
               <div>
                 <h3 className="font-display text-xl text-navy">Pending Balances</h3>
-                <p className="text-sm text-muted-foreground">Total: {formatCurrency(pendingTotal)}</p>
+                <p className="text-sm text-muted-foreground">Total: {formatInr(pendingTotal)}</p>
               </div>
               <button onClick={() => setShowPending(false)} className="text-navy/50 hover:text-navy transition">
                 <X className="h-5 w-5" />
@@ -713,14 +710,14 @@ function Billing() {
                       </div>
                       <div className="flex flex-col items-end justify-between gap-3">
                         <div className="text-right">
-                          <p className="font-semibold text-navy">{formatCurrency(p.remaining || p.total)}</p>
+                          <p className="font-semibold text-navy">{formatInr(p.remaining || p.total)}</p>
                           <p className="text-[10px] text-muted-foreground mt-0.5">{p.id}</p>
                         </div>
                         {p.email && (
                           <Button
                             onClick={() => {
                               const subject = `Payment Reminder: Invoice ${p.id} from ${shopProfile.name}`;
-                              const body = `Hello ${p.name},%0D%0A%0D%0AThis is a friendly reminder regarding the pending balance of ${formatCurrency(p.remaining || p.total)} for Invoice ${p.id}.${p.targetDate ? `%0D%0AAs discussed, the target payment date is ${p.targetDate}.` : ""}%0D%0A%0D%0APlease let us know if you have any questions.%0D%0A%0D%0AThanks,%0D%0A${shopProfile.name}`;
+                              const body = `Hello ${p.name},%0D%0A%0D%0AThis is a friendly reminder regarding the pending balance of ${formatInr(p.remaining || p.total)} for Invoice ${p.id}.${p.targetDate ? `%0D%0AAs discussed, the target payment date is ${p.targetDate}.` : ""}%0D%0A%0D%0APlease let us know if you have any questions.%0D%0A%0D%0AThanks,%0D%0A${shopProfile.name}`;
                               window.location.href = `mailto:${p.email}?subject=${subject}&body=${body}`;
                             }}
                             size="sm"

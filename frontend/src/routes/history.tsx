@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CalendarDays, Clock, User, Scissors, Banknote, Search, History as HistoryIcon, ArrowRight, Loader2, AlertCircle } from "lucide-react";
+import { CalendarDays, User, Search, History as HistoryIcon, ArrowRight, Loader2, AlertCircle } from "lucide-react";
 import api from "@/lib/api";
 
 export const Route = createFileRoute("/history")({

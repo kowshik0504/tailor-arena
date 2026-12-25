@@ -4,7 +4,7 @@ import { PageShell } from "@/components/TopBar";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { IndianRupee, ArrowUpRight, ArrowDownLeft, Clock, AlertTriangle, CheckCircle2, Building, ShieldCheck, HandCoins, Check, X, Loader2 } from "lucide-react";
+import { IndianRupee, ArrowUpRight, Clock, AlertTriangle, CheckCircle2, Building, ShieldCheck, HandCoins, Check, X, Loader2 } from "lucide-react";
 import api from "@/lib/api";
 
 export const Route = createFileRoute("/wallet")({ 
@@ -306,7 +306,20 @@ function TailorWallet() {
                 </div>
               ) : (
                 paymentHistory.map((w, i) => (
-                  <div key={i} id={`payment-${typeof w.bookingId === 'object' ? w.bookingId._id : w.bookingId}`} onClick={() => w.bookingId && navigate({ to: '/order/$id', params: { id: typeof w.bookingId === 'object' ? w.bookingId._id : w.bookingId } })} className={`flex flex-col gap-2 p-3 rounded-xl border transition-colors cursor-pointer ${w.type === 'cash_handover' && w.status === 'pending' ? 'bg-amber-50/50 border-amber-200' : 'border-gold/20 hover:bg-gold/5'} ${highlight === (typeof w.bookingId === 'object' ? w.bookingId._id : w.bookingId) ? 'ring-2 ring-gold shadow-glow animate-pulse' : ''}`}>
+                  <div
+                    key={i}
+                    id={`payment-${typeof w.bookingId === 'object' ? w.bookingId._id : w.bookingId}`}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => w.bookingId && navigate({ to: '/order/$id', params: { id: typeof w.bookingId === 'object' ? w.bookingId._id : w.bookingId } })}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        if (w.bookingId) navigate({ to: '/order/$id', params: { id: typeof w.bookingId === 'object' ? w.bookingId._id : w.bookingId } });
+                      }
+                    }}
+                    className={`flex flex-col gap-2 p-3 rounded-xl border transition-colors cursor-pointer ${w.type === 'cash_handover' && w.status === 'pending' ? 'bg-amber-50/50 border-amber-200' : 'border-gold/20 hover:bg-gold/5'} ${highlight === (typeof w.bookingId === 'object' ? w.bookingId._id : w.bookingId) ? 'ring-2 ring-gold shadow-glow animate-pulse' : ''}`}
+                  >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
                         <div className={`h-10 w-10 rounded-full flex items-center justify-center ${w.type === 'withdrawal' ? 'bg-rose-100 text-rose-600' : w.type === 'online_payment' ? 'bg-emerald-100 text-emerald-600' : 'bg-amber-100 text-amber-600'}`}>
@@ -351,7 +364,21 @@ function TailorWallet() {
               </div>
             ) : (
               recentActivities.map((w, i) => (
-                <div key={i} id={`payment-recent-${typeof w.bookingId === 'object' ? w.bookingId._id : w.bookingId}`} onClick={() => w.bookingId && navigate({ to: '/order/$id', params: { id: typeof w.bookingId === 'object' ? w.bookingId._id : w.bookingId } })} className={`flex flex-col gap-2 p-3 rounded-xl border transition-colors cursor-pointer ${w.type === 'cash_handover' && w.status === 'pending' ? 'bg-amber-50/50 border-amber-200' : 'border-gold/20 hover:bg-gold/5'} ${highlight === (typeof w.bookingId === 'object' ? w.bookingId._id : w.bookingId) ? 'ring-2 ring-gold shadow-glow animate-pulse' : ''}`}>
+                <div
+                  key={i}
+                  id={`payment-recent-${typeof w.bookingId === 'object' ? w.bookingId._id : w.bookingId}`}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => w.bookingId && navigate({ to: '/order/$id', params: { id: typeof w.bookingId === 'object' ? w.bookingId._id : w.bookingId } })}
+                  onKeyDown={(e) => {
+                    if ((e.target as HTMLElement).closest('button')) return;
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      if (w.bookingId) navigate({ to: '/order/$id', params: { id: typeof w.bookingId === 'object' ? w.bookingId._id : w.bookingId } });
+                    }
+                  }}
+                  className={`flex flex-col gap-2 p-3 rounded-xl border transition-colors cursor-pointer ${w.type === 'cash_handover' && w.status === 'pending' ? 'bg-amber-50/50 border-amber-200' : 'border-gold/20 hover:bg-gold/5'} ${highlight === (typeof w.bookingId === 'object' ? w.bookingId._id : w.bookingId) ? 'ring-2 ring-gold shadow-glow animate-pulse' : ''}`}
+                >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className={`h-10 w-10 rounded-full flex items-center justify-center ${w.type === 'withdrawal' ? 'bg-rose-100 text-rose-600' : w.type === 'online_payment' ? 'bg-emerald-100 text-emerald-600' : 'bg-amber-100 text-amber-600'}`}>

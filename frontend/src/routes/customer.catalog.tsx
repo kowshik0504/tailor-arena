@@ -209,6 +209,8 @@ function CustomerCatalog() {
                   <img
                     src={d.image}
                     alt={d.name}
+                    loading="lazy"
+                    decoding="async"
                     className="h-full w-full object-cover group-hover:scale-105 transition duration-500"
                   />
                 ) : (
@@ -281,7 +283,7 @@ function CustomerCatalog() {
               <div className="grid md:grid-cols-2 gap-5 mt-2">
                 <div className={`rounded-2xl overflow-hidden min-h-60 ${selected.gradient} flex items-center justify-center`}>
                   {selected.image ? (
-                    <img src={selected.image} alt={selected.name} className="w-full h-72 object-cover" />
+                    <img src={selected.image} alt={selected.name} loading="lazy" decoding="async" className="w-full h-72 object-cover" />
                   ) : (
                     <Sparkles className="h-12 w-12 text-navy/40" />
                   )}

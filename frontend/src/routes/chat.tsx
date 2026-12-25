@@ -306,7 +306,7 @@ function TailorChat() {
                         )}
                         {m.image && (
                           <div className="mb-2 rounded-xl overflow-hidden bg-gradient-cream h-40 w-56 flex items-center justify-center text-navy relative border border-gold/40">
-                            <img src={m.image.startsWith('data:') ? m.image : assetUrl(m.image)} alt="attachment" className="h-full w-full object-cover" />
+                            <img src={m.image.startsWith('data:') ? m.image : assetUrl(m.image)} alt="attachment" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                           </div>
                         )}
                         {m.text && <p className={m.system ? "text-xs font-medium" : "text-sm whitespace-pre-wrap"}>{m.text}</p>}
@@ -330,8 +330,8 @@ function TailorChat() {
                     className="hidden" 
                   />
                   <div className="flex items-center gap-2">
-                    <Button size="icon" variant="ghost" className="rounded-full" title="Attach file" onClick={() => fileInputRef.current?.click()}><Paperclip className="h-4 w-4" /></Button>
-                    <Button size="icon" variant="ghost" className="rounded-full" title="Send image" onClick={() => fileInputRef.current?.click()}><ImageIcon className="h-4 w-4" /></Button>
+                    <Button size="icon" variant="ghost" className="rounded-full" title="Attach file" aria-label="Attach file" onClick={() => fileInputRef.current?.click()}><Paperclip className="h-4 w-4" /></Button>
+                    <Button size="icon" variant="ghost" className="rounded-full" title="Send image" aria-label="Send image" onClick={() => fileInputRef.current?.click()}><ImageIcon className="h-4 w-4" /></Button>
                     <Input
                       value={draft}
                       onChange={(e) => setDraft(e.target.value)}

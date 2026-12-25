@@ -22,7 +22,8 @@ Just like the QA split (Unit / Integration / E2E), frontend work is always parti
 - **Atelier Suite aesthetic**: Navy (`bg-gradient-navy`, `text-navy`), Gold (`border-gold/40`, `bg-gradient-gold`, `text-gold`), Cream (`bg-cream`), Mocha (`text-mocha`), `Fraunces` display + `Plus Jakarta Sans` body, `shadow-luxe`, `rounded-2xl/3xl`.
 - **Contrast**: Never place `text-navy` on `bg-gradient-navy` — always use `text-cream` / `text-white`.
 - **API & Media**: Use `@/lib/api` (`api`, `apiUrl()`, `assetUrl()`). Never hardcode `http://localhost:5000` or double-prefix `/api/...`.
-- **Resilience**: Every async route must have loading, empty, and error (with retry) states — never hang or crash on API failure.
+- **Shared Formatters & Components**: Always import `formatInr`, `formatDate`, `formatTime`, `formatRelativeTime`, `BOOKING_STATUS_LABEL`, `BOOKING_STATUS_TINT`, `PRIORITY_TINT`, and `normalizeBookingStatus` from `@/lib/format`, and `StatCard`, `LoadingState`, `ErrorState`, `EmptyState`, and `StatusBadge` from `@/components/common/*`. Never re-declare local `Stat`/`Kpi` cards, `formatInr`, `formatTime`, or `statusTint` maps inside routes.
+- **Resilience & Accessibility**: Every async route must use `LoadingState`, `EmptyState`, and `ErrorState` (with retry) — never hang or crash on API failure. Add `aria-label` on icon-only buttons, `alt` on images (`loading="lazy" decoding="async"` on non-hero images), keyboard handlers on clickable containers, and keep a single font-loading path.
 - **No dead controls**: Every visible button, link, tab, and search input must have a real handler.
 - **No Mojibake**: Always write files as UTF-8 via `edit_file` / `write_file`.
 
@@ -31,7 +32,7 @@ Just like the QA split (Unit / Integration / E2E), frontend work is always parti
 - Never commit spreadsheet IDs, credentials, or test passwords to Git.
 
 ## 4. Verification Gate (Run After All 3 Agents Finish)
-1. `cd frontend && npx tsc --noEmit` → 0 errors
-2. `cd frontend && npm run build` → 0 errors
-3. `cd frontend && node --test tests/unit/*.test.mjs` → all pass
-4. `cd frontend && npx playwright test tests/e2e --project=chromium` → all pass
+1. `cd frontend && npm run test:unit` → all pass
+2. `cd frontend && npx tsc --noEmit` → 0 errors
+3. `cd frontend && npm run build` → 0 errors
+4. `cd frontend && npm run test:e2e` (or `npx playwright test tests/e2e --project=chromium`) → all pass

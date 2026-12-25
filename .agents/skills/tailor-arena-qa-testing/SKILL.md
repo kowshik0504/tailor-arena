@@ -11,9 +11,9 @@ description: >-
 
 ## 1. Testing Pyramid Ratio (Strict)
 Always maintain **more Unit tests than Integration tests, and more Integration tests than E2E tests**:
-- **Unit Tests (~60–70%)**: Pure logic, validators, math (commission, balance, slots), upload path normalization, role/route guards, URL builders, status formatters, edge cases. Runner: `node --test` (`backend/tests/unit/*.test.js` & `frontend/tests/unit/*.test.mjs`).
-- **Integration Tests (~20–25%)**: Real Express routes, middleware chains (`protect`, `roleCheck`, CORS, error handling, validation), mocked/in-memory boundaries, HTTP status codes, JSON contracts, health checks. Runner: `node --test` (`backend/tests/integration/*.test.js`).
-- **End-to-End Tests (~10–15%)**: Critical Playwright browser flows (Customer, Tailor, Admin, Security/Auth guards, responsive layouts, zero console errors, no Mojibake). Runner: `npx playwright test` (`frontend/tests/e2e/*.spec.ts`).
+- **Unit Tests (~60–70%)**: Pure logic, validators, math (commission, balance, slots), shared utilities (`backend/utils/constants.js`, `backend/utils/bookingAuth.js`, `frontend/src/lib/format.ts`), `adminPayments` commission math, regex escaping, upload path normalization, role/route guards, URL builders, and edge cases. Runner: `node --test` (`backend/tests/unit/*.test.js` & `frontend/tests/unit/*.test.mjs`).
+- **Integration Tests (~20–25%)**: Real Express routes, middleware chains (`protect`, `roleCheck`, CORS, error handling, validation), payment ownership & PhonePe signature checks, mocked/in-memory boundaries, HTTP status codes, JSON contracts, health checks. Runner: `node --test` (`backend/tests/integration/*.test.js`).
+- **End-to-End Tests (~10–15%)**: Critical Playwright browser flows (Customer, Tailor, Admin, Security/Auth guards, responsive layouts, zero console errors, no Mojibake). Runner: `npm run test:e2e` / `npx playwright test tests/e2e --project=chromium` (`frontend/tests/e2e/*.spec.ts`).
 
 ## 2. Google Sheets Structure (Matches LunchMate)
 Maintain **4 separate Google Sheets** in Drive, each with 3 tabs (`Unit`, `Integration`, `E2E`):
@@ -38,8 +38,9 @@ Split testing into 4 non-overlapping sub-agents for speed and short quota usage:
 - Always read test credentials from `process.env.*` loaded via `.env` (gitignored).
 - Tests must gracefully skip (not crash or leak credentials) when optional live credentials are absent.
 
-## 5. Verification Commands
-- Backend Unit + Integration: `cd backend && node --test tests/unit/*.test.js tests/integration/*.test.js`
-- Frontend Unit: `cd frontend && node --test tests/unit/*.test.mjs`
-- Frontend E2E (Playwright): `cd frontend && npx playwright test tests/e2e --project=chromium`
+## 5. Verification Commands & CI
+- Backend Unit + Integration: `cd backend && npm test` (`node --test tests/unit/*.test.js tests/integration/*.test.js`)
+- Frontend Unit: `cd frontend && npm run test:unit` (`node --test tests/unit/*.test.mjs`)
+- Frontend E2E (Playwright): `cd frontend && npm run test:e2e` (`playwright test tests/e2e --project=chromium`)
 - TypeScript & Build Gate: `cd frontend && npx tsc --noEmit && npm run build`
+- **CI Workflow**: Root `.github/workflows/playwright.yml` runs `backend-tests` (`working-directory: backend`) and `frontend-e2e` (`working-directory: frontend`) automatically on push/PR.

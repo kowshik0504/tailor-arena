@@ -12,6 +12,7 @@ export default function Hero({ phase }: { phase: string }) {
         loop
         muted
         playsInline
+        preload="metadata"
         className="absolute inset-0 w-full h-full object-cover"
       >
         <source src="/video.mp4" type="video/mp4" />

@@ -6,18 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Package, IndianRupee, CalendarDays, AlertCircle, Bell, Check, HandCoins, Clock, Loader2 } from "lucide-react";
-
-const formatTime = (time: number) => {
-  const diffMs = Date.now() - time;
-  const diffMins = Math.floor(diffMs / 60000);
-  const diffHours = Math.floor(diffMins / 60);
-
-  if (diffMins < 1) return "Just now";
-  if (diffMins < 60) return `${diffMins}m ago`;
-  if (diffHours < 24) return `${diffHours}h ago`;
-
-  return new Date(time).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-};
+import { formatRelativeTime } from "@/lib/format";
 
 export const Route = createFileRoute("/notifications")({ component: Notifications });
 
@@ -123,7 +112,7 @@ function Notifications() {
 
       const updateTime = new Date(o.updatedAt || o.createdAt).getTime();
       const dateStr = o.date ? new Date(o.date).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "";
-      let when = dateStr || formatTime(updateTime);
+      let when = dateStr || formatRelativeTime(updateTime);
       let detail = "";
       let isCashRequest = false;
       let isOnlineRequest = false;
@@ -139,7 +128,7 @@ function Notifications() {
         detail = `[${code}] Remaining amount of ₹${remaining.toLocaleString()} requested via CASH`;
         I = HandCoins;
         tint = "bg-gradient-cream text-navy";
-        when = formatTime(updateTime);
+        when = formatRelativeTime(updateTime);
         isCashRequest = true;
       } else if (o.onlinePaymentStatus === "pending") {
         filterType = "Payment";
@@ -148,7 +137,7 @@ function Notifications() {
         detail = `[${code}] Remaining amount of ₹${remaining.toLocaleString()} paid via ${(o.paymentMethod || "upi").toUpperCase()}`;
         I = IndianRupee;
         tint = "bg-gradient-cream text-navy";
-        when = formatTime(updateTime);
+        when = formatRelativeTime(updateTime);
         isOnlineRequest = true;
       } else if (st === "pending" || st === "acknowledged") {
         filterType = "Appointment";

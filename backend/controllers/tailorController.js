@@ -1,8 +1,18 @@
 const TailorProfile = require('../models/TailorProfile');
 const Booking = require('../models/Booking');
 const User = require('../models/User');
+const PlatformSetting = require('../models/PlatformSetting');
 const { sendFreemiumEmail } = require('./authController');
 const { normalizeUploadPath } = require('../middleware/upload');
+const { DEFAULT_SLOTS, DEFAULT_REGISTRATION_FEE, INACTIVE_SLOT_STATUSES, escapeRegex } = require('../utils/constants');
+
+const getRegistrationFee = async () => {
+  const settings = await PlatformSetting.findOne().select('registrationFee').lean();
+  if (settings && Number.isFinite(settings.registrationFee)) {
+    return settings.registrationFee;
+  }
+  return DEFAULT_REGISTRATION_FEE;
+};
 
 // Helper to generate custom shop ID
 const generateShopId = async (businessName, userName) => {
@@ -19,7 +29,7 @@ const generateShopId = async (businessName, userName) => {
   }
 
   const prefix = `TA-${initials}`;
-  const existingProfiles = await TailorProfile.find({ shopId: { $regex: `^${prefix}\\d+$` } });
+  const existingProfiles = await TailorProfile.find({ shopId: { $regex: `^${escapeRegex(prefix)}\\d+$` } });
 
   let maxNum = 0;
   for (const p of existingProfiles) {
@@ -50,7 +60,7 @@ exports.registerTailor = async (req, res) => {
       return res.status(400).json({ message: 'Tailor profile already exists' });
     }
 
-    const registrationFee = 199;
+    const registrationFee = await getRegistrationFee();
 
     const aadharDocUrl = normalizeUploadPath(req.files?.aadharDoc?.[0]?.path);
     const machinePhotoUrl = normalizeUploadPath(req.files?.machinePhoto?.[0]?.path);
@@ -117,7 +127,7 @@ exports.registerOnboarding = async (req, res) => {
       return res.status(400).json({ message: 'Tailor profile already exists' });
     }
 
-    const registrationFee = 199;
+    const registrationFee = await getRegistrationFee();
 
     const govtIdUrl = normalizeUploadPath(req.files?.govtId?.[0]?.path);
     const passportPhotoUrl = normalizeUploadPath(req.files?.passportPhoto?.[0]?.path);
@@ -183,141 +193,12 @@ exports.registerOnboarding = async (req, res) => {
     console.log(`📧 WELCOME EMAIL SENT TO: ${email || updatedUser.email}`);
     console.log(`Subject: Welcome to Tailor Arena - Freemium details`);
     console.log(`Body: Hello ${updatedUser.name}, welcome to Tailor Arena!`);
-    console.log(`Your profile has been created. A ₹199 activation fee will be charged upon your first customer booking.`);
+    console.log(`Your profile has been created. A ₹${registrationFee} activation fee will be charged upon your first customer booking.`);
     console.log(`========================================\n`);
-
-    try {
-      const fs = require('fs');
-      const path = require('path');
-      const logFile = path.join(__dirname, '..', 'registered_tailors.json');
-
-      const newTailorData = {
-        name: updatedUser.name,
-        email: email || updatedUser.email,
-        phone: profile.phone,
-        shopName: profile.shopName,
-        workType: profile.workType,
-        registeredAt: new Date().toISOString()
-      };
-
-      let existingData = [];
-      if (fs.existsSync(logFile)) {
-        existingData = JSON.parse(fs.readFileSync(logFile, 'utf8'));
-      }
-      existingData.push(newTailorData);
-      fs.writeFileSync(logFile, JSON.stringify(existingData, null, 2));
-    } catch (fsError) {
-      console.error('Failed to write to registered_tailors.json:', fsError);
-    }
 
     res.status(201).json(profile);
   } catch (error) {
     console.error('registerOnboarding Error:', error);
-    res.status(500).json({ message: error.message });
-  }
-};
-
-exports.registerStep = async (req, res) => {
-  try {
-    const { step } = req.body;
-    const existingProfile = await TailorProfile.findOne({ user: req.user._id });
-
-    if (step === 'workType') {
-      const { workType } = req.body;
-      if (!workType || !['shop', 'home'].includes(workType)) {
-        return res.status(400).json({ message: 'Please select shop or home' });
-      }
-      const registrationFee = 199;
-
-      if (existingProfile) {
-        existingProfile.workType = workType;
-        existingProfile.setupType = workType;
-        existingProfile.registrationFee = registrationFee;
-        await existingProfile.save();
-        return res.json(existingProfile);
-      }
-
-      const profile = await TailorProfile.create({
-        user: req.user._id,
-        phone: '',
-        workType,
-        setupType: workType,
-        registrationFee,
-        paid: false
-      });
-      return res.status(201).json(profile);
-    }
-
-    if (!existingProfile) {
-      return res.status(404).json({ message: 'Please complete step 1 first' });
-    }
-
-    if (step === 'address') {
-      const { house, street, area, city } = req.body;
-      if (!house || !street || !area || !city) {
-        return res.status(400).json({ message: 'Please fill all address fields' });
-      }
-
-      const user = await User.findById(req.user._id);
-      if (user && user.location && user.location.latitude) {
-        existingProfile.location = {
-          type: 'Point',
-          coordinates: [user.location.longitude, user.location.latitude]
-        };
-      }
-
-      existingProfile.address = { house, street, area, city };
-      existingProfile.houseDetails = `${house}, ${street}, ${area}, ${city}`;
-      await existingProfile.save();
-      return res.json(existingProfile);
-    }
-
-    if (step === 'documents') {
-      const govtId = req.files?.govtId?.[0]?.path
-        ? normalizeUploadPath(req.files.govtId[0].path)
-        : (existingProfile.documents?.govtId || '');
-      const tailorPhoto = req.files?.tailorPhoto?.[0]?.path
-        ? normalizeUploadPath(req.files.tailorPhoto[0].path)
-        : (existingProfile.documents?.tailorPhoto || '');
-      const machinePhoto = req.files?.machinePhoto?.[0]?.path
-        ? normalizeUploadPath(req.files.machinePhoto[0].path)
-        : (existingProfile.documents?.machinePhoto || '');
-      const shopPhoto = req.files?.shopPhoto?.[0]?.path
-        ? normalizeUploadPath(req.files.shopPhoto[0].path)
-        : (existingProfile.documents?.shopPhoto || '');
-
-      if (!govtId || !tailorPhoto || !machinePhoto) {
-        return res.status(400).json({ message: 'Please upload Government ID, Tailor Photo, and Machine Photo' });
-      }
-
-      existingProfile.documents = {
-        ...(existingProfile.documents?.toObject ? existingProfile.documents.toObject() : existingProfile.documents),
-        govtId,
-        tailorPhoto,
-        machinePhoto,
-        shopPhoto
-      };
-      if (machinePhoto) existingProfile.machinePhotoUrl = machinePhoto;
-      if (govtId) existingProfile.aadharDocUrl = govtId;
-      await existingProfile.save();
-      return res.json(existingProfile);
-    }
-
-    if (step === 'payment') {
-      const { paymentMethod, phone } = req.body;
-      if (phone) existingProfile.phone = phone;
-      existingProfile.paymentMethod = paymentMethod || 'pay_later';
-      existingProfile.payLater = true;
-      existingProfile.paid = false;
-      existingProfile.paymentStatus = 'pending';
-      await existingProfile.save();
-
-      await User.findByIdAndUpdate(req.user._id, { isProfileComplete: true });
-      return res.json(existingProfile);
-    }
-
-    res.status(400).json({ message: 'Invalid step' });
-  } catch (error) {
     res.status(500).json({ message: error.message });
   }
 };
@@ -337,11 +218,36 @@ exports.getDashboard = async (req, res) => {
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
 
-    const [todayBookings, pendingBookingsCount, paidBookings, allBookingsCount] = await Promise.all([
-      Booking.find({ tailor: profile._id, date: { $gte: today, $lt: tomorrow } }).countDocuments(),
-      Booking.find({ tailor: profile._id, status: 'pending' }).countDocuments(),
-      Booking.find({ tailor: profile._id, paymentStatus: 'paid' }),
-      Booking.find({ tailor: profile._id }).countDocuments()
+    const [
+      todayBookings,
+      pendingBookingsCount,
+      paidBookings,
+      allBookingsCount,
+      rawPendingRequests,
+      rawConfirmedBookings,
+      rawRecentCompleted,
+      allBookings
+    ] = await Promise.all([
+      Booking.countDocuments({ tailor: profile._id, date: { $gte: today, $lt: tomorrow } }),
+      Booking.countDocuments({ tailor: profile._id, status: 'pending' }),
+      Booking.find({ tailor: profile._id, paymentStatus: 'paid' }).sort({ createdAt: -1 }),
+      Booking.countDocuments({ tailor: profile._id }),
+      Booking.find({ tailor: profile._id, status: { $in: ['pending', 'hold'] } })
+        .populate('customer', 'name email phone')
+        .sort({ createdAt: -1 })
+        .limit(10),
+      Booking.find({ tailor: profile._id, status: { $in: ['acknowledged', 'confirmed', 'in-progress'] } })
+        .populate('customer', 'name email phone')
+        .sort({ date: 1 })
+        .limit(20),
+      Booking.find({ tailor: profile._id, status: 'completed' })
+        .populate('customer', 'name email phone')
+        .sort({ updatedAt: -1 })
+        .limit(20),
+      Booking.find({ tailor: profile._id })
+        .populate('customer', 'name email')
+        .sort({ updatedAt: -1 })
+        .limit(20)
     ]);
 
     const totalEarnings = paidBookings.reduce((sum, b) => sum + (b.amount || 0), 0);
@@ -361,44 +267,10 @@ exports.getDashboard = async (req, res) => {
       return obj;
     };
 
-    let pendingRequests = await Booking.find({
-      tailor: profile._id,
-      status: { $in: ['pending', 'hold'] }
-    })
-      .populate('customer', 'name email phone')
-      .sort({ createdAt: -1 })
-      .limit(10);
-
-    pendingRequests = pendingRequests.map(maskBookingIfLocked);
-
-    let confirmedBookings = await Booking.find({
-      tailor: profile._id,
-      status: { $in: ['acknowledged', 'confirmed', 'in-progress'] }
-    })
-      .populate('customer', 'name email phone')
-      .sort({ date: 1 })
-      .limit(20);
-
-    confirmedBookings = confirmedBookings.map(maskBookingIfLocked);
-
-    let recentCompleted = await Booking.find({
-      tailor: profile._id,
-      status: 'completed'
-    })
-      .populate('customer', 'name email phone')
-      .sort({ updatedAt: -1 })
-      .limit(20);
-
-    recentCompleted = recentCompleted.map(maskBookingIfLocked);
-
-    const transactions = paidBookings
-      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-      .slice(0, 20);
-
-    const allBookings = await Booking.find({ tailor: profile._id })
-      .populate('customer', 'name email')
-      .sort({ updatedAt: -1 })
-      .limit(20);
+    const pendingRequests = rawPendingRequests.map(maskBookingIfLocked);
+    const confirmedBookings = rawConfirmedBookings.map(maskBookingIfLocked);
+    const recentCompleted = rawRecentCompleted.map(maskBookingIfLocked);
+    const transactions = paidBookings.slice(0, 20);
 
     const activities = allBookings.map((b) => {
       const customerLabel = !isPaid ? 'Locked Customer' : (b.customer?.name || 'Customer');
@@ -480,7 +352,7 @@ exports.getTailorById = async (req, res) => {
     const existingBookings = await Booking.find({
       tailor: profile._id,
       date: { $gte: new Date(today), $lte: new Date(endDate) },
-      status: { $nin: ['cancelled'] }
+      status: { $nin: INACTIVE_SLOT_STATUSES }
     });
 
     const bookedSlots = {};
@@ -489,11 +361,6 @@ exports.getTailorById = async (req, res) => {
       if (!bookedSlots[dateStr]) bookedSlots[dateStr] = [];
       bookedSlots[dateStr].push(b.timeSlot);
     });
-
-    const DEFAULT_SLOTS = [
-      '9:00 AM - 10:00 AM', '10:00 AM - 11:00 AM', '11:00 AM - 12:00 PM',
-      '2:00 PM - 3:00 PM', '3:00 PM - 4:00 PM', '4:00 PM - 5:00 PM', '5:00 PM - 6:00 PM'
-    ];
 
     const availableDates = [];
     for (let d = new Date(today); d <= futureDate; d.setDate(d.getDate() + 1)) {
@@ -702,11 +569,12 @@ exports.depositToWallet = async (req, res) => {
 
     let finalAmount = numAmount;
     if (profile.payLater && !profile.paid && !profile.activationFeeTriggered) {
-      if (numAmount >= 199) {
-        finalAmount = numAmount - 199;
+      const activationFee = profile.registrationFee || await getRegistrationFee();
+      if (numAmount >= activationFee) {
+        finalAmount = numAmount - activationFee;
         profile.paid = true;
         profile.activationFeeTriggered = true;
-        console.log(`[Wallet] Deducted ₹199 activation fee from incoming deposit for Tailor ${profile._id}`);
+        console.log(`[Wallet] Deducted ₹${activationFee} activation fee from incoming deposit for Tailor ${profile._id}`);
       }
     }
 

@@ -1,5 +1,3 @@
-import "./lib/error-capture";
-
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 
@@ -38,15 +36,16 @@ function isCatastrophicSsrErrorBody(body: string, responseStatus: number): boole
   }
 
   const fields = payload as Record<string, unknown>;
-  const expectedKeys = new Set(["message", "status", "unhandled"]);
+  const expectedKeys = new Set(["message", "status", "statusCode", "unhandled"]);
   if (!Object.keys(fields).every((key) => expectedKeys.has(key))) {
     return false;
   }
 
+  const errStatus = fields.status ?? fields.statusCode;
   return (
     fields.unhandled === true &&
     fields.message === "HTTPError" &&
-    (fields.status === undefined || fields.status === responseStatus)
+    (errStatus === undefined || errStatus === responseStatus)
   );
 }
 

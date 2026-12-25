@@ -11,16 +11,16 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  Heart, Bookmark, Plus, MoreVertical, Edit, Trash2, Copy, EyeOff, Star, Flame,
-  Search, ImagePlus, TrendingUp, Eye, BookmarkCheck, IndianRupee, Sparkles,
-  Calendar, Award, MessageCircle, CircleCheck, CircleX, Send, Filter, BarChart3,
+  Heart, Plus, MoreVertical, Edit, Trash2, Copy, EyeOff, Star, Flame,
+  ImagePlus, TrendingUp, Eye, BookmarkCheck, IndianRupee, Sparkles,
+  Calendar, Award, CircleCheck, CircleX, Filter, BarChart3,
   Loader2, AlertCircle,
 } from "lucide-react";
 
@@ -55,8 +55,6 @@ type Design = {
 
 const GRADIENTS = ["bg-gradient-cream", "bg-gradient-rose", "bg-gradient-luxe", "bg-gradient-gold", "bg-gradient-soft", "bg-gradient-navy"];
 const HEIGHTS = ["h-64", "h-72", "h-80", "h-96"];
-
-const seed: Design[] = [];
 
 import api, { assetUrl } from "@/lib/api";
 
@@ -285,7 +283,15 @@ function Catalog() {
               {["All", ...CATEGORIES].map((c) => (
                 <Badge
                   key={c}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => setCatFilter(c)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setCatFilter(c);
+                    }
+                  }}
                   variant={catFilter === c ? "default" : "outline"}
                   className={`rounded-full px-4 py-1.5 text-[11px] cursor-pointer whitespace-nowrap ${catFilter === c ? "bg-foreground text-background" : "border-gold/70 hover:bg-secondary"}`}
                 >
@@ -303,6 +309,8 @@ function Catalog() {
                     <img
                       src={assetUrl(d.image)}
                       onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+                      loading="lazy"
+                      decoding="async"
                       className="absolute inset-0 w-full h-full object-cover"
                       alt={d.name}
                     />
@@ -410,6 +418,8 @@ function Catalog() {
                     <img
                       src={assetUrl(c.image)}
                       onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+                      loading="lazy"
+                      decoding="async"
                       className="absolute inset-0 w-full h-full object-cover"
                       alt={c.title}
                     />
@@ -480,6 +490,8 @@ function HighlightCard({ title, design, metric, icon }: { title: string; design:
           <img
             src={assetUrl(design.image)}
             onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+            loading="lazy"
+            decoding="async"
             className="absolute inset-0 w-full h-full object-cover"
             alt={design.name}
           />
@@ -533,7 +545,7 @@ function UploadDialog({ open, onOpenChange, initial, onSave }: { open: boolean; 
             {["Front", "Back", "Side", "Close-up", "Fabric"].map((view, i) => (
               <label key={view} className={`relative aspect-square rounded-xl border-2 border-dashed border-gold/60 ${f.image && view === "Front" ? '' : GRADIENTS[i % GRADIENTS.length]} flex flex-col items-center justify-center text-[10px] text-cream/80 cursor-pointer hover:border-gold transition overflow-hidden`}>
                 {f.image && view === "Front" ? (
-                  <img src={f.image} className="absolute inset-0 w-full h-full object-cover" alt="Preview" />
+                  <img src={f.image} loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover" alt="Preview" />
                 ) : (
                   <>
                     <ImagePlus className="h-5 w-5 mb-1" />
@@ -598,6 +610,8 @@ function DetailDialog({ design, profile, onClose, onEdit, onViewAnalytics }: { d
                 <img
                   src={assetUrl(design.image)}
                   onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-auto max-h-[70vh] object-contain"
                   alt="Detail"
                 />
@@ -692,7 +706,7 @@ export function AddCompletedDialog({ open, onOpenChange, onSave }: { open: boole
             <Field label="Photo">
               <label className="relative h-40 rounded-xl border-2 border-dashed border-gold/60 flex flex-col items-center justify-center text-mocha cursor-pointer hover:border-gold transition overflow-hidden">
                 {image ? (
-                  <img src={image} className="absolute inset-0 w-full h-full object-cover" />
+                  <img src={image} loading="lazy" decoding="async" alt={title || "Completed work preview"} className="absolute inset-0 w-full h-full object-cover" />
                 ) : (
                   <>
                     <ImagePlus className="h-8 w-8 mb-2 opacity-50" />

@@ -22,7 +22,8 @@ const storage = multer.diskStorage({
     cb(null, finalDir);
   },
   filename(req, file, cb) {
-    cb(null, `${Date.now()}-${file.originalname}`);
+    const safeName = path.basename(file.originalname || 'file').replace(/[^a-zA-Z0-9._-]/g, '_');
+    cb(null, `${Date.now()}-${safeName}`);
   }
 });
 
@@ -47,7 +48,7 @@ const fileFilter = (req, file, cb) => {
       cb(new Error(`${file.fieldname} must be an image (jpg, png, webp)`), false);
     }
   } else {
-    cb(null, true);
+    cb(new Error('Unsupported upload field'), false);
   }
 };
 

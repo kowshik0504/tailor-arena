@@ -1,13 +1,16 @@
 ﻿const Booking = require('../models/Booking');
 const TailorProfile = require('../models/TailorProfile');
+const PlatformSetting = require('../models/PlatformSetting');
 const { sendStartWorkEmail, sendSlotUpdateEmail, sendHandoverEmail, sendDelayEmail, sendPaymentFailedEmail } = require('./authController');
 const notificationService = require('../services/notificationService');
 const { buildInvoicePDF } = require('../utils/pdfGenerator');
 const PDFDocument = require('pdfkit');
+const { DEFAULT_SLOTS, INACTIVE_SLOT_STATUSES, DEFAULT_REGISTRATION_FEE, escapeRegex } = require('../utils/constants');
+const { loadTailorOwnedBooking, ensureBookingParticipant } = require('../utils/bookingAuth');
 
 const generateOrderId = async (shopId) => {
   const prefix = shopId || 'TA-XX01';
-  const existingBookings = await Booking.find({ orderId: { $regex: `^${prefix}\\d+$` } });
+  const existingBookings = await Booking.find({ orderId: { $regex: `^${escapeRegex(prefix)}\\d+$` } });
 
   let maxNum = 0;
   for (const b of existingBookings) {
@@ -24,16 +27,6 @@ const generateOrderId = async (shopId) => {
   const nextNumStr = nextNum.toString().padStart(2, '0');
   return `${prefix}${nextNumStr}`;
 };
-
-const DEFAULT_SLOTS = [
-  '9:00 AM - 10:00 AM',
-  '10:00 AM - 11:00 AM',
-  '11:00 AM - 12:00 PM',
-  '2:00 PM - 3:00 PM',
-  '3:00 PM - 4:00 PM',
-  '4:00 PM - 5:00 PM',
-  '5:00 PM - 6:00 PM'
-];
 
 const getDayRange = (dateInput) => {
   if (!dateInput) return null;
@@ -76,7 +69,7 @@ exports.getAvailableSlots = async (req, res) => {
     const existingBookings = await Booking.find({
       tailor: tailorId,
       date: { $gte: range.start, $lte: range.end },
-      status: { $nin: ['cancelled', 'completed', 'handed_over'] }
+      status: { $nin: INACTIVE_SLOT_STATUSES }
     });
 
     const bookedTimes = Array.from(new Set(existingBookings.map((b) => b.timeSlot)));
@@ -110,7 +103,7 @@ exports.createBooking = async (req, res) => {
       tailor: tailorId,
       date: { $gte: range.start, $lte: range.end },
       timeSlot,
-      status: { $nin: ['cancelled', 'completed', 'handed_over'] }
+      status: { $nin: INACTIVE_SLOT_STATUSES }
     });
 
     if (existingBooking) {
@@ -156,11 +149,13 @@ exports.createBooking = async (req, res) => {
     if (!tailor.paid && !tailor.activationFeeTriggered) {
       const pastBookings = await Booking.countDocuments({ tailor: tailorId });
       if (pastBookings === 1) {
+        const settings = await PlatformSetting.findOne().select('registrationFee').lean();
+        const activationFee = tailor.registrationFee || settings?.registrationFee || DEFAULT_REGISTRATION_FEE;
         await TailorProfile.updateOne({ _id: tailor._id }, { $set: { activationFeeTriggered: true } });
         console.log(`\n========================================`);
         console.log(`🔔 FREEMIUM ACTIVATION TRIGGERED!`);
         console.log(`Tailor ID: ${tailorId}`);
-        console.log(`The ₹199 activation fee has been applied since the first booking has arrived.`);
+        console.log(`The ₹${activationFee} activation fee has been applied since the first booking has arrived.`);
         console.log(`========================================\n`);
       }
     }
@@ -211,22 +206,15 @@ exports.getTailorBookings = async (req, res) => {
 
 exports.acceptBooking = async (req, res) => {
   try {
-    const profile = await TailorProfile.findOne({ user: req.user._id });
-    if (!profile) {
-      return res.status(404).json({ message: 'Tailor profile not found' });
-    }
-
-    const booking = await Booking.findById(req.params.id).populate('customer', 'name email phone');
-    if (!booking) {
-      return res.status(404).json({ message: 'Booking not found' });
-    }
+    const loaded = await loadTailorOwnedBooking(req.params.id, req.user._id, res, {
+      populate: ['customer', 'name email phone'],
+      unauthorizedMessage: 'You are not authorized to accept this booking'
+    });
+    if (!loaded) return;
+    const { profile, booking } = loaded;
 
     if (!booking.customer) {
       return res.status(400).json({ message: 'Customer account no longer exists' });
-    }
-
-    if (booking.tailor.toString() !== profile._id.toString()) {
-      return res.status(403).json({ message: 'You are not authorized to accept this booking' });
     }
 
     booking.status = 'confirmed';
@@ -259,19 +247,11 @@ exports.acceptBooking = async (req, res) => {
 exports.rejectBooking = async (req, res) => {
   try {
     const { reason } = req.body;
-    const profile = await TailorProfile.findOne({ user: req.user._id });
-    if (!profile) {
-      return res.status(404).json({ message: 'Tailor profile not found' });
-    }
-
-    const booking = await Booking.findById(req.params.id).populate('customer', 'name email phone');
-    if (!booking) {
-      return res.status(404).json({ message: 'Booking not found' });
-    }
-
-    if (booking.tailor.toString() !== profile._id.toString()) {
-      return res.status(403).json({ message: 'Not authorized' });
-    }
+    const loaded = await loadTailorOwnedBooking(req.params.id, req.user._id, res, {
+      populate: ['customer', 'name email phone']
+    });
+    if (!loaded) return;
+    const { profile, booking } = loaded;
 
     booking.status = 'cancelled';
     const updated = await booking.save();
@@ -299,19 +279,9 @@ exports.rejectBooking = async (req, res) => {
 
 exports.holdBooking = async (req, res) => {
   try {
-    const profile = await TailorProfile.findOne({ user: req.user._id });
-    if (!profile) {
-      return res.status(404).json({ message: 'Tailor profile not found' });
-    }
-
-    const booking = await Booking.findById(req.params.id);
-    if (!booking) {
-      return res.status(404).json({ message: 'Booking not found' });
-    }
-
-    if (booking.tailor.toString() !== profile._id.toString()) {
-      return res.status(403).json({ message: 'Not authorized' });
-    }
+    const loaded = await loadTailorOwnedBooking(req.params.id, req.user._id, res);
+    if (!loaded) return;
+    const { booking } = loaded;
 
     booking.status = 'hold';
     const updated = await booking.save();
@@ -351,19 +321,9 @@ exports.cancelBooking = async (req, res) => {
 
 exports.acknowledgeBooking = async (req, res) => {
   try {
-    const profile = await TailorProfile.findOne({ user: req.user._id });
-    if (!profile) {
-      return res.status(404).json({ message: 'Tailor profile not found' });
-    }
-
-    const booking = await Booking.findById(req.params.id);
-    if (!booking) {
-      return res.status(404).json({ message: 'Booking not found' });
-    }
-
-    if (booking.tailor.toString() !== profile._id.toString()) {
-      return res.status(403).json({ message: 'Not authorized' });
-    }
+    const loaded = await loadTailorOwnedBooking(req.params.id, req.user._id, res);
+    if (!loaded) return;
+    const { booking } = loaded;
 
     booking.status = 'acknowledged';
     const updated = await booking.save();
@@ -383,19 +343,11 @@ exports.acknowledgeBooking = async (req, res) => {
 
 exports.completeBooking = async (req, res) => {
   try {
-    const profile = await TailorProfile.findOne({ user: req.user._id });
-    if (!profile) {
-      return res.status(404).json({ message: 'Tailor profile not found' });
-    }
-
-    const booking = await Booking.findById(req.params.id).populate('customer', 'name email phone');
-    if (!booking) {
-      return res.status(404).json({ message: 'Booking not found' });
-    }
-
-    if (booking.tailor.toString() !== profile._id.toString()) {
-      return res.status(403).json({ message: 'Not authorized' });
-    }
+    const loaded = await loadTailorOwnedBooking(req.params.id, req.user._id, res, {
+      populate: ['customer', 'name email phone']
+    });
+    if (!loaded) return;
+    const { profile, booking } = loaded;
 
     booking.status = 'completed';
     const updated = await booking.save();
@@ -429,17 +381,11 @@ exports.rescheduleBooking = async (req, res) => {
     const { newDate } = req.body;
     if (!newDate) return res.status(400).json({ message: 'New date is required' });
 
-    const profile = await TailorProfile.findOne({ user: req.user._id });
-    if (!profile) {
-      return res.status(404).json({ message: 'Tailor profile not found' });
-    }
-
-    const booking = await Booking.findById(req.params.id).populate('customer', 'name email phone');
-    if (!booking) return res.status(404).json({ message: 'Booking not found' });
-
-    if (booking.tailor.toString() !== profile._id.toString()) {
-      return res.status(403).json({ message: 'Not authorized' });
-    }
+    const loaded = await loadTailorOwnedBooking(req.params.id, req.user._id, res, {
+      populate: ['customer', 'name email phone']
+    });
+    if (!loaded) return;
+    const { profile, booking } = loaded;
 
     booking.date = new Date(newDate);
     const updated = await booking.save();
@@ -478,13 +424,10 @@ exports.getBookingById = async (req, res) => {
       return res.status(404).json({ message: 'Booking not found' });
     }
 
-    const userId = req.user._id.toString();
-    const isCustomer = booking.customer && booking.customer._id.toString() === userId;
-    const isTailor = booking.tailor?.user && booking.tailor.user._id.toString() === userId;
-    const isAdmin = req.user.role === 'admin';
-
-    if (!isCustomer && !isTailor && !isAdmin) {
-      return res.status(403).json({ message: 'Not authorized to view this booking' });
+    if (!(await ensureBookingParticipant(booking, req.user, res, {
+      unauthorizedMessage: 'Not authorized to view this booking'
+    }))) {
+      return;
     }
 
     res.json(booking);
@@ -495,17 +438,11 @@ exports.getBookingById = async (req, res) => {
 
 exports.startWork = async (req, res) => {
   try {
-    const profile = await TailorProfile.findOne({ user: req.user._id });
-    if (!profile) {
-      return res.status(404).json({ message: 'Tailor profile not found' });
-    }
-
-    const booking = await Booking.findById(req.params.id).populate('customer', 'name email phone');
-    if (!booking) return res.status(404).json({ message: 'Booking not found' });
-
-    if (booking.tailor.toString() !== profile._id.toString()) {
-      return res.status(403).json({ message: 'Not authorized' });
-    }
+    const loaded = await loadTailorOwnedBooking(req.params.id, req.user._id, res, {
+      populate: ['customer', 'name email phone']
+    });
+    if (!loaded) return;
+    const { profile, booking } = loaded;
 
     booking.status = 'in-progress';
     const updated = await booking.save();
@@ -543,12 +480,7 @@ exports.updateBookingSlot = async (req, res) => {
 
     if (!booking) return res.status(404).json({ message: 'Booking not found' });
 
-    const userId = req.user._id.toString();
-    const isCustomer = booking.customer && booking.customer._id.toString() === userId;
-    const isTailor = booking.tailor?.user && booking.tailor.user._id.toString() === userId;
-    if (!isCustomer && !isTailor) {
-      return res.status(403).json({ message: 'Not authorized' });
-    }
+    if (!(await ensureBookingParticipant(booking, req.user, res))) return;
 
     const range = getDayRange(date);
     if (!range) {
@@ -560,7 +492,7 @@ exports.updateBookingSlot = async (req, res) => {
       date: { $gte: range.start, $lte: range.end },
       timeSlot,
       _id: { $ne: booking._id },
-      status: { $nin: ['cancelled', 'completed', 'handed_over'] }
+      status: { $nin: INACTIVE_SLOT_STATUSES }
     });
 
     if (existingBooking) {
@@ -595,19 +527,9 @@ exports.updateBookingSlot = async (req, res) => {
 exports.updateBookingNotes = async (req, res) => {
   try {
     const { notes } = req.body;
-    const profile = await TailorProfile.findOne({ user: req.user._id });
-    if (!profile) {
-      return res.status(404).json({ message: 'Tailor profile not found' });
-    }
-
-    const booking = await Booking.findById(req.params.id);
-    if (!booking) {
-      return res.status(404).json({ message: 'Booking not found' });
-    }
-
-    if (booking.tailor.toString() !== profile._id.toString()) {
-      return res.status(403).json({ message: 'Not authorized' });
-    }
+    const loaded = await loadTailorOwnedBooking(req.params.id, req.user._id, res);
+    if (!loaded) return;
+    const { booking } = loaded;
 
     if (notes !== undefined) {
       booking.notes = notes;
@@ -637,12 +559,9 @@ exports.requestCashPayment = async (req, res) => {
 
 exports.confirmCashPayment = async (req, res) => {
   try {
-    const profile = await TailorProfile.findOne({ user: req.user._id });
-    if (!profile) return res.status(404).json({ message: 'Tailor profile not found' });
-
-    const booking = await Booking.findById(req.params.id);
-    if (!booking) return res.status(404).json({ message: 'Booking not found' });
-    if (booking.tailor.toString() !== profile._id.toString()) return res.status(403).json({ message: 'Not authorized' });
+    const loaded = await loadTailorOwnedBooking(req.params.id, req.user._id, res);
+    if (!loaded) return;
+    const { profile, booking } = loaded;
 
     const alreadyPaid = booking.cashRequestStatus === 'approved' && booking.paymentStatus === 'paid';
     booking.cashRequestStatus = 'approved';
@@ -663,12 +582,9 @@ exports.confirmCashPayment = async (req, res) => {
 
 exports.rejectCashPayment = async (req, res) => {
   try {
-    const profile = await TailorProfile.findOne({ user: req.user._id });
-    if (!profile) return res.status(404).json({ message: 'Tailor profile not found' });
-
-    const booking = await Booking.findById(req.params.id);
-    if (!booking) return res.status(404).json({ message: 'Booking not found' });
-    if (booking.tailor.toString() !== profile._id.toString()) return res.status(403).json({ message: 'Not authorized' });
+    const loaded = await loadTailorOwnedBooking(req.params.id, req.user._id, res);
+    if (!loaded) return;
+    const { booking } = loaded;
 
     booking.cashRequestStatus = 'rejected';
     const updated = await booking.save();
@@ -698,15 +614,11 @@ exports.rejectCashPayment = async (req, res) => {
 
 exports.markHandover = async (req, res) => {
   try {
-    const profile = await TailorProfile.findOne({ user: req.user._id });
-    if (!profile) return res.status(404).json({ message: 'Tailor profile not found' });
-
-    const booking = await Booking.findById(req.params.id).populate('customer', 'name email phone').populate('tailor');
-    if (!booking) return res.status(404).json({ message: 'Booking not found' });
-
-    if (booking.tailor._id.toString() !== profile._id.toString()) {
-      return res.status(403).json({ message: 'Not authorized' });
-    }
+    const loaded = await loadTailorOwnedBooking(req.params.id, req.user._id, res, {
+      populate: [['customer', 'name email phone'], 'tailor']
+    });
+    if (!loaded) return;
+    const { booking } = loaded;
 
     booking.status = 'handed_over';
     await booking.save();
@@ -730,15 +642,11 @@ exports.delayHandover = async (req, res) => {
       return res.status(400).json({ message: 'Reason and expected date are required' });
     }
 
-    const profile = await TailorProfile.findOne({ user: req.user._id });
-    if (!profile) return res.status(404).json({ message: 'Tailor profile not found' });
-
-    const booking = await Booking.findById(req.params.id).populate('customer', 'name email phone').populate('tailor');
-    if (!booking) return res.status(404).json({ message: 'Booking not found' });
-
-    if (booking.tailor._id.toString() !== profile._id.toString()) {
-      return res.status(403).json({ message: 'Not authorized' });
-    }
+    const loaded = await loadTailorOwnedBooking(req.params.id, req.user._id, res, {
+      populate: [['customer', 'name email phone'], 'tailor']
+    });
+    if (!loaded) return;
+    const { booking } = loaded;
 
     if (booking.delayCount >= 3) {
       return res.status(400).json({ message: 'Maximum allowed delays (3) reached for this order.' });
@@ -817,16 +725,11 @@ exports.payOnline = async (req, res) => {
 
 exports.confirmOnlinePayment = async (req, res) => {
   try {
-    const profile = await TailorProfile.findOne({ user: req.user._id });
-    if (!profile) return res.status(404).json({ message: 'Tailor profile not found' });
-
-    const booking = await Booking.findById(req.params.id).populate('tailor');
-    if (!booking) return res.status(404).json({ message: 'Booking not found' });
-
-    const bookingTailorId = (booking.tailor?._id || booking.tailor)?.toString();
-    if (bookingTailorId !== profile._id.toString()) {
-      return res.status(403).json({ message: 'Not authorized' });
-    }
+    const loaded = await loadTailorOwnedBooking(req.params.id, req.user._id, res, {
+      populate: 'tailor'
+    });
+    if (!loaded) return;
+    const { profile, booking } = loaded;
 
     if (booking.onlinePaymentStatus === 'approved') {
       return res.json({ message: 'Already confirmed' });
@@ -849,15 +752,11 @@ exports.confirmOnlinePayment = async (req, res) => {
 
 exports.rejectOnlinePayment = async (req, res) => {
   try {
-    const profile = await TailorProfile.findOne({ user: req.user._id });
-    if (!profile) return res.status(404).json({ message: 'Tailor profile not found' });
-
-    const booking = await Booking.findById(req.params.id).populate('customer', 'name email phone');
-    if (!booking) return res.status(404).json({ message: 'Booking not found' });
-
-    if (booking.tailor.toString() !== profile._id.toString()) {
-      return res.status(403).json({ message: 'Not authorized' });
-    }
+    const loaded = await loadTailorOwnedBooking(req.params.id, req.user._id, res, {
+      populate: ['customer', 'name email phone']
+    });
+    if (!loaded) return;
+    const { booking } = loaded;
 
     booking.onlinePaymentStatus = 'rejected';
     await booking.save();
@@ -926,12 +825,10 @@ exports.downloadInvoice = async (req, res) => {
       });
     if (!booking) return res.status(404).json({ message: 'Booking not found' });
 
-    const userId = req.user._id.toString();
-    const isCustomer = booking.customer && booking.customer._id.toString() === userId;
-    const isTailor = booking.tailor?.user && booking.tailor.user._id.toString() === userId;
-    const isAdmin = req.user.role === 'admin';
-    if (!isCustomer && !isTailor && !isAdmin) {
-      return res.status(403).json({ message: 'Not authorized to download this invoice' });
+    if (!(await ensureBookingParticipant(booking, req.user, res, {
+      unauthorizedMessage: 'Not authorized to download this invoice'
+    }))) {
+      return;
     }
 
     const doc = new PDFDocument({ margin: 50 });

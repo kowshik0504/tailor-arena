@@ -15,4 +15,7 @@ const chatSchema = new mongoose.Schema({
   }]
 }, { timestamps: true });
 
+chatSchema.index({ customer: 1, tailor: 1 }, { unique: true });
+chatSchema.index({ tailor: 1, updatedAt: -1 });
+
 module.exports = mongoose.model('Chat', chatSchema);

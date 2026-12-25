@@ -1,5 +1,3 @@
-const PDFDocument = require("pdfkit");
-
 exports.buildInvoicePDF = (booking, doc) => {
   const customerName = booking.customer?.name || "Customer";
   const customerEmail = booking.customer?.email || "Not provided";

@@ -4,7 +4,11 @@ const { Resolver } = require('dns').promises;
 
 const connectDB = async () => {
   try {
-    let uri = process.env.MONGO_URI;
+    const rawUri = process.env.MONGO_URI;
+    if (!rawUri || typeof rawUri !== 'string' || !rawUri.trim()) {
+      throw new Error('MONGO_URI environment variable is not defined');
+    }
+    let uri = rawUri.trim();
 
     // Handle SRV resolution failure (common in some local networks)
     if (uri.startsWith('mongodb+srv://')) {

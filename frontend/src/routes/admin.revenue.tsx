@@ -28,6 +28,7 @@ import {
   Legend,
 } from "recharts";
 import api from "@/lib/api";
+import { formatInr } from "@/lib/format";
 
 export const Route = createFileRoute("/admin/revenue")({
   component: RevenueAnalytics,
@@ -41,12 +42,6 @@ const PALETTE = [
   "oklch(0.55 0.05 50)",
   "oklch(0.86 0.10 85)",
 ];
-
-function formatInr(val: number | string | undefined): string {
-  if (val === undefined || val === null) return "₹0";
-  if (typeof val === "string") return val;
-  return `₹${Math.round(val).toLocaleString("en-IN")}`;
-}
 
 function RevenueAnalytics() {
   const [data, setData] = useState<any>(null);

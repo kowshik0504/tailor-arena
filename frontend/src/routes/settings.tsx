@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Building2, Check, Palette, Bell, Lock, CreditCard, User, X, Upload, MapPin } from "lucide-react";
+import { Check, Palette, Bell, Lock, CreditCard, User, X, Upload, MapPin } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useTheme } from "@/context/ThemeContext";
 import { useAuth } from "@/context/AuthContext";

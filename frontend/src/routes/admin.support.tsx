@@ -24,6 +24,7 @@ import {
   Search,
 } from "lucide-react";
 import api from "@/lib/api";
+import { StatCard } from "@/components/common/StatCard";
 
 export const Route = createFileRoute("/admin/support")({
   component: AdminSupport,
@@ -146,22 +147,22 @@ function AdminSupport() {
       )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Stat
+        <StatCard
           label="Open queue"
           value={String(alerts.length)}
           tint="bg-gradient-navy text-cream"
         />
-        <Stat
+        <StatCard
           label="High severity"
           value={String(highCount)}
           tint="bg-rose-100 text-rose-800"
         />
-        <Stat
+        <StatCard
           label="Medium severity"
           value={String(mediumCount)}
           tint="bg-gradient-gold text-navy-deep"
         />
-        <Stat
+        <StatCard
           label="Customer support"
           value={String(supportCount)}
           tint="bg-gradient-cream text-navy"
@@ -355,24 +356,5 @@ function AdminSupport() {
         </DialogContent>
       </Dialog>
     </PageShell>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  tint,
-}: {
-  label: string;
-  value: string;
-  tint: string;
-}) {
-  return (
-    <Card className={`p-5 border-0 shadow-luxe ${tint}`}>
-      <p className="text-[10px] uppercase tracking-[0.22em] opacity-75">
-        {label}
-      </p>
-      <p className="font-display text-3xl mt-2">{value}</p>
-    </Card>
   );
 }

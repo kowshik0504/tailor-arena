@@ -26,7 +26,7 @@ description: >-
 
 ### Environment Variables
 **Backend (Render)**:
-`PORT`, `MONGO_URI`, `JWT_SECRET`, `FRONTEND_URL`, `BACKEND_URL`, `EMAIL_USER`, `EMAIL_PASS`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `PHONEPE_MERCHANT_ID`, `PHONEPE_SALT_KEY`, `PHONEPE_SALT_INDEX`, `PHONEPE_API_URL`, `PHONEPE_STATUS_URL`.
+`PORT`, `MONGO_URI`, `JWT_SECRET`, `FRONTEND_URL`, `BACKEND_URL`, `CORS_ALLOWED_ORIGINS` (optional comma-separated extra origins), `ADMIN_EMAIL` / `ADMIN_PASSWORD` (optional initial seed only), `EMAIL_USER`, `EMAIL_PASS`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `PHONEPE_MERCHANT_ID`, `PHONEPE_SALT_KEY`, `PHONEPE_SALT_INDEX`, `PHONEPE_API_URL`, `PHONEPE_STATUS_URL`.
 **Frontend (Vercel)**:
 `VITE_API_URL` (Render backend origin, e.g. `https://tailor-arena-api.onrender.com`, no trailing slash), `VITE_GCP_API_KEY` (optional, for AI chat).
 
@@ -35,6 +35,16 @@ description: >-
 - **TailorProfile (`models/TailorProfile.js`)**: `user`, `shopId`, `shopName` (NEVER `businessName`), `workType` (`shop|home`), `phone`, `gstin`, `established`, `aadharNumber`, `aadharDocUrl`, `machinePhotoUrl`, `documents` (`govtId, passportPhoto, tailorPhoto, machinePhoto, shopPhoto`), `address`, `location`, `rates`, `addons`, `services`, `designs`, `completedWorks`, `availability`, `isPaused`, `isVerified`, `isAadharVerified`, `status` (`pending|approved|rejected|changes_requested`), `paid`, `paymentStatus`, `registrationFee` (`199`), `walletBalance`, `earnings`, `withdrawals` (`status` enum: `['pending', 'completed', 'failed', 'rejected']`), `pendingFields` (`shopName, address, phone, shopNumber, houseDetails, documentUrl, reason, rates, addons`).
 - **Booking (`models/Booking.js`)**: `customer`, `tailor`, `orderId`, `date`, `timeSlot`, `dressType`, `notes`, `measurements`, `designImg`, `amount`, `baseAmountPaid` (default `0`, NEVER blindly `500`!), `paymentStatus` (`pending|paid|failed`), `paymentMethod`, `status` (`pending|acknowledged|confirmed|in-progress|delayed|hold|completed|handed_over|cancelled`).
 - **PlatformSetting (`models/PlatformSetting.js`)**: singleton platform config (`platformName`, `commissionRate`, `registrationFee`, `supportEmail`, `maintenanceMode`, `autoApproveVerified`).
+- **MongoDB Indexes (`backend/models/*.js`)**:
+  - `TailorProfile`: `{ user: 1 }`, `{ status: 1 }`, `{ paid: 1, isVerified: 1 }`
+  - `Booking`: `{ tailor: 1, date: 1, status: 1 }`, `{ customer: 1, createdAt: -1 }`, `{ tailor: 1, status: 1, createdAt: -1 }`
+  - `Chat`: `{ customer: 1, tailor: 1 }` (unique), `{ tailor: 1, updatedAt: -1 }`
+  - `User`: `{ role: 1 }`; `AdminAlert`: `{ status: 1, createdAt: -1 }`
+
+### Shared Backend Utilities & Security Rules
+- **Shared utilities (`backend/utils/`)**: Use `constants.js` (`DEFAULT_SLOTS`, `DEFAULT_COMMISSION_RATE`, `DEFAULT_REGISTRATION_FEE`, `INACTIVE_SLOT_STATUSES`), `mailer.js` (singleton transporter, safe logo path, shared HTML shell), and `bookingAuth.js` (`loadTailorOwnedBooking`, `ensureBookingParticipant`).
+- **Server boot & CORS (`server.js` & `config/db.js`)**: Validate `MONGO_URI` and `JWT_SECRET` before boot; `await connectDB()` before `app.listen(PORT)`; restrict CORS to `process.env.FRONTEND_URL`, localhost dev origins, and optional `CORS_ALLOWED_ORIGINS` allowlist (never a wildcard `*.vercel.app` regex); mount global Express error middleware, `unhandledRejection`, and graceful `SIGTERM`; seed admin credentials only when creating a new admin user.
+- **Security & accounting integrity**: Read `PlatformSetting.commissionRate` dynamically in both checkout (`paymentController.js`) and `adminPayments.js` (never hardcode `0.8`); enforce ownership checks on all payment routes and verify PhonePe `X-VERIFY` checksum in callbacks; escape search regex (`adminController.js`) to prevent ReDoS; allowlist fields in `updateSettings`; derive chat `from` from `req.user.role` (never `req.body.from`); reject unknown upload fieldnames and sanitize filenames in `middleware/upload.js`; never write local `registered_tailors.json`.
 
 ### Backend Fixes & Endpoints Required
 1. **Fix crashes & bugs**:
@@ -66,6 +76,8 @@ description: >-
 
 ### Sub-Agent 2: Shared Core + Auth/Onboarding + Tailor Routes
 - `frontend/src/lib/api.ts`: support `import.meta.env.VITE_API_URL`, export `API_ORIGIN`, `apiUrl(path)`, `assetUrl(path)`.
+- `frontend/src/lib/format.ts` & `frontend/src/components/common/{StatCard,AsyncState,StatusBadge}.tsx`: shared formatters (`formatInr`, `formatDate`, `formatTime`, `formatRelativeTime`), status maps, `StatCard`, `LoadingState`/`ErrorState`/`EmptyState`, and `StatusBadge` — always reuse across routes.
+- **Root, Fonts & Accessibility**: Keep a single Google Fonts loading path (`styles.css` `@import` OR `__root.tsx` `<link>`, never both), remove leftover `@Lovable` meta tags, set `preload="metadata"` on hero video, `loading="lazy" decoding="async"` on non-hero images, and ensure `aria-label` on icon-only buttons, `alt` on images, and keyboard support on clickable elements.
 - `frontend/src/components/TopBar.tsx`: support `searchQuery`, `onSearchChange`, `searchPlaceholder` in `PageShell` & search input; scrub all Mojibake (`â€”`, `â‚¹`, `ðŸš¨`, `â€¦`).
 - `frontend/src/components/AppSidebar.tsx`: scrub `Â·` Mojibake.
 - `frontend/src/components/RoleGuard.tsx`: fix `text-navy` on `bg-gradient-navy` button -> `text-cream`.
@@ -122,8 +134,8 @@ description: >-
 - `admin.support.tsx`: replace placeholder `SectionShell` with real admin alerts & support queue (`GET /admin/alerts`, `PUT /admin/alerts/:id/resolve`).
 
 ## 5. Verification Checklist
-1. **Backend syntax check**: `node --check` on every `.js` file under `backend/`.
-2. **Frontend TypeScript check**: `cd frontend && npx tsc --noEmit` (must be **0 errors**).
+1. **Backend syntax & tests**: `node --check` on every `.js` file in `backend/`, then `cd backend && npm test`.
+2. **Frontend unit & TypeScript**: `cd frontend && npm run test:unit && npx tsc --noEmit` (**0 errors**).
 3. **Frontend production build**: `cd frontend && npm run build` (must succeed cleanly).
-4. **Deployment checks**: `render.yaml` & `frontend/vercel.json` present, `.env` gitignored, no hardcoded `localhost` in production code paths.
-5. **Auth & Go-Live**: User runs `vercel login` & connects GitHub repo on Render, sets env vars, deploys!
+4. **Frontend E2E**: `cd frontend && npx playwright test tests/e2e --project=chromium` (must pass with zero console errors; CI runs via root `.github/workflows/playwright.yml`).
+5. **Deployment checks**: `render.yaml` & `frontend/vercel.json` present, `.env` gitignored, no hardcoded `localhost` or secrets in repo.

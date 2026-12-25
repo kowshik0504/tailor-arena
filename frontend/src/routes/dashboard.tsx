@@ -7,20 +7,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
-  DropdownMenuSeparator, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription
 } from "@/components/ui/dialog";
 import {
-  TrendingUp, Scissors, Clock, ArrowUpRight, IndianRupee, Package, Bell,
-  Check, X, Zap, MoreVertical, Sparkles, CalendarDays, Pause, AlertCircle,
+  Scissors, Clock, ArrowUpRight, IndianRupee, Package, Bell,
+  Zap, Sparkles, CalendarDays, Pause, AlertCircle,
   Ruler, ShieldCheck, Crown,
 } from "lucide-react";
 import {
   AreaChart, Area, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid,
-  BarChart, Bar, CartesianGrid as CartesianGridRecharts
+  BarChart, Bar
 } from "recharts";
 import api from "@/lib/api";
 import { useEffect, useMemo } from "react";
@@ -59,10 +55,6 @@ type Order = {
   status: OrderStatus;
   price?: number;
 };
-
-
-
-// Static data removed in favor of dynamic calculation
 
 function Dashboard() {
   const { user } = useAuth();
@@ -117,7 +109,6 @@ function Dashboard() {
   const [accepting, setAccepting] = useState(true);
   const [paused, setPaused] = useState(false);
   const [profileStatus, setProfileStatus] = useState<string | null>(null);
-  const [adminFeedback, setAdminFeedback] = useState<string>("");
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -127,7 +118,6 @@ function Dashboard() {
           setPaused(res.data.isPaused || false);
           setAccepting(!res.data.isPaused);
           setProfileStatus(res.data.status);
-          setAdminFeedback(res.data.adminFeedback || "");
         }
       } catch (err) {
         console.error(err);
@@ -155,9 +145,6 @@ function Dashboard() {
       console.error(err);
     }
   };
-
-  const setStatus = (id: string, s: OrderStatus) =>
-    setOrders((p) => p.map((o) => (o.id === id ? { ...o, status: s } : o)));
 
   const priorityWeight: Record<string, number> = { VIP: 3, High: 2, Normal: 1 };
 
@@ -699,8 +686,6 @@ function OrderRow({ order }: { order: Order }) {
     High: "bg-terracotta/15 text-terracotta",
     VIP: "bg-gradient-gold text-navy-deep",
   };
-
-  const showActions = order.status === "Pending" || order.status === "New";
 
   return (
     <div className="group flex flex-col lg:flex-row lg:items-center gap-4 p-4 rounded-2xl border border-gold/60 bg-gradient-soft hover:shadow-luxe hover:border-gold/40 transition-all">

@@ -159,5 +159,8 @@ const tailorProfileSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 tailorProfileSchema.index({ location: '2dsphere' });
+tailorProfileSchema.index({ user: 1 });
+tailorProfileSchema.index({ status: 1 });
+tailorProfileSchema.index({ paid: 1, isVerified: 1 });
 
 module.exports = mongoose.model('TailorProfile', tailorProfileSchema);

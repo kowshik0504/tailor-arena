@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import {
   Eye, EyeOff, User, Mail, Lock, ArrowRight, ShoppingBag, Scissors, ArrowLeft, Check, AlertCircle, Loader2,
 } from "lucide-react";
-import { roleHomePath } from "@/lib/auth";
 import { useAuth } from "@/context/AuthContext";
 import type { Role } from "@/lib/role";
 

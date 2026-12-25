@@ -29,19 +29,6 @@ const mockSendWhatsApp = (phone, message) => {
   console.log(`======================================================\n`);
 };
 
-/**
- * MOCK: Send SMS Message (Logs to console)
- */
-const mockSendSMS = (phone, message) => {
-  console.log(`\n======================================================`);
-  console.log(`💬 [MOCK SMS SENT]`);
-  console.log(`To: ${phone}`);
-  console.log(`Message:`);
-  console.log(message);
-  console.log(`======================================================\n`);
-};
-
-
 // ================= BOOKING LIFECYCLE EVENTS =================
 
 exports.notifyBookingAccepted = async (tailorId, customerEmail, customerName, customerPhone, tailorName, date, time, bookingId) => {
@@ -101,13 +88,5 @@ exports.notifyBookingCompleted = async (tailorId, customerEmail, customerName, c
 
   if (whatsappEnabled && customerPhone) {
     mockSendWhatsApp(customerPhone, `Hi ${customerName}, your ${dressType} is ready for delivery!`);
-  }
-};
-
-exports.notifyPaymentReminder = async (tailorId, customerName, customerPhone, amount) => {
-  const smsEnabled = await isPreferenceEnabled(tailorId, 'smsReminders');
-
-  if (smsEnabled && customerPhone) {
-    mockSendSMS(customerPhone, `Hi ${customerName}, this is a gentle reminder regarding a pending payment of ₹${amount} for your recent order at Tailor Arena. Please clear the dues at your earliest convenience.`);
   }
 };

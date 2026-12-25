@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import api from "@/lib/api";
+import { StatCard } from "@/components/common/StatCard";
 import { PageShell } from "@/components/TopBar";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -122,10 +123,10 @@ function MyBookings() {
     <PageShell title="My Bookings" subtitle="Every stitch, from order to doorstep.">
       {/* Status summary */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Stat icon={<Clock className="h-4 w-4" />} label="Upcoming" value={allBookings.filter((b) => filterFor.Upcoming(b.status)).length} tint="bg-gradient-cream text-navy" />
-        <Stat icon={<Scissors className="h-4 w-4" />} label="In progress" value={allBookings.filter((b) => filterFor.Current(b.status)).length} tint="bg-gradient-champagne text-navy" />
-        <Stat icon={<CircleCheck className="h-4 w-4" />} label="Completed" value={allBookings.filter((b) => b.status === "Completed").length} tint="bg-gradient-rose text-navy" />
-        <Stat icon={<CircleX className="h-4 w-4" />} label="Cancelled" value={allBookings.filter((b) => filterFor.Cancelled(b.status)).length} tint="bg-gradient-navy text-cream" />
+        <StatCard icon={<Clock className="h-4 w-4" />} label="Upcoming" value={allBookings.filter((b) => filterFor.Upcoming(b.status)).length} tint="bg-gradient-cream text-navy" />
+        <StatCard icon={<Scissors className="h-4 w-4" />} label="In progress" value={allBookings.filter((b) => filterFor.Current(b.status)).length} tint="bg-gradient-champagne text-navy" />
+        <StatCard icon={<CircleCheck className="h-4 w-4" />} label="Completed" value={allBookings.filter((b) => b.status === "Completed").length} tint="bg-gradient-rose text-navy" />
+        <StatCard icon={<CircleX className="h-4 w-4" />} label="Cancelled" value={allBookings.filter((b) => filterFor.Cancelled(b.status)).length} tint="bg-gradient-navy text-cream" />
       </div>
 
       {/* Tabs */}
@@ -248,15 +249,5 @@ function ProgressTracker({ status }: { status: Status }) {
         })}
       </div>
     </div>
-  );
-}
-
-function Stat({ icon, label, value, tint }: { icon: React.ReactNode; label: string; value: number; tint: string }) {
-  return (
-    <Card className={`p-5 border-0 shadow-luxe ${tint}`}>
-      {icon}
-      <p className="text-[10px] uppercase tracking-[0.22em] mt-3 opacity-70">{label}</p>
-      <p className="font-display text-3xl mt-1">{value}</p>
-    </Card>
   );
 }

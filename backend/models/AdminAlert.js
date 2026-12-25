@@ -13,5 +13,7 @@ const adminAlertSchema = new mongoose.Schema({
   resolvedAt: { type: Date }
 }, { timestamps: true });
 
+adminAlertSchema.index({ status: 1, createdAt: -1 });
+
 module.exports = mongoose.model('AdminAlert', adminAlertSchema);
 

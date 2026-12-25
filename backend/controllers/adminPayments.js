@@ -1,6 +1,7 @@
 ﻿const Booking = require("../models/Booking");
 const TailorProfile = require("../models/TailorProfile");
-const User = require("../models/User");
+const PlatformSetting = require("../models/PlatformSetting");
+const { DEFAULT_COMMISSION_RATE } = require("../utils/constants");
 
 exports.getPaymentsData = async (req, res) => {
   try {
@@ -23,7 +24,9 @@ exports.getPaymentsData = async (req, res) => {
       }
     });
 
-    const tailorPayouts = customerPayments * 0.8; // 80% to tailors
+    const settings = await PlatformSetting.findOne();
+    const commissionRate = (settings?.commissionRate ?? (DEFAULT_COMMISSION_RATE * 100)) / 100;
+    const tailorPayouts = customerPayments * (1 - commissionRate);
 
     const tailors = await TailorProfile.find({ paymentStatus: "paid" });
     const activationFees = tailors.reduce((acc, t) => acc + (t.registrationFee || 0), 0);
@@ -99,16 +102,30 @@ exports.getPaymentsData = async (req, res) => {
   }
 };
 
+const findPendingWithdrawal = async (tailorId, withdrawalId, res) => {
+  const profile = await TailorProfile.findById(tailorId);
+  if (!profile) {
+    res.status(404).json({ message: 'Tailor not found' });
+    return null;
+  }
+  const withdrawal = profile.withdrawals.id(withdrawalId);
+  if (!withdrawal) {
+    res.status(404).json({ message: 'Withdrawal not found' });
+    return null;
+  }
+  if (withdrawal.status !== 'pending') {
+    res.status(400).json({ message: `Withdrawal is already ${withdrawal.status}` });
+    return null;
+  }
+  return { profile, withdrawal };
+};
+
 exports.approveWithdrawal = async (req, res) => {
   try {
     const { tailorId, withdrawalId } = req.params;
-    const profile = await TailorProfile.findById(tailorId);
-    if (!profile) return res.status(404).json({ message: 'Tailor not found' });
-    const withdrawal = profile.withdrawals.id(withdrawalId);
-    if (!withdrawal) return res.status(404).json({ message: 'Withdrawal not found' });
-    if (withdrawal.status !== 'pending') {
-      return res.status(400).json({ message: `Withdrawal is already ${withdrawal.status}` });
-    }
+    const found = await findPendingWithdrawal(tailorId, withdrawalId, res);
+    if (!found) return;
+    const { profile, withdrawal } = found;
     withdrawal.status = 'completed';
     await profile.save();
     res.json({ message: 'Withdrawal approved successfully' });
@@ -120,13 +137,9 @@ exports.approveWithdrawal = async (req, res) => {
 exports.rejectWithdrawal = async (req, res) => {
   try {
     const { tailorId, withdrawalId } = req.params;
-    const profile = await TailorProfile.findById(tailorId);
-    if (!profile) return res.status(404).json({ message: 'Tailor not found' });
-    const withdrawal = profile.withdrawals.id(withdrawalId);
-    if (!withdrawal) return res.status(404).json({ message: 'Withdrawal not found' });
-    if (withdrawal.status !== 'pending') {
-      return res.status(400).json({ message: `Withdrawal is already ${withdrawal.status}` });
-    }
+    const found = await findPendingWithdrawal(tailorId, withdrawalId, res);
+    if (!found) return;
+    const { profile, withdrawal } = found;
     withdrawal.status = 'rejected';
     profile.walletBalance = (profile.walletBalance || 0) + (withdrawal.amount || 0);
     await profile.save();

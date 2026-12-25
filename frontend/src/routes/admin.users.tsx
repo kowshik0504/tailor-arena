@@ -13,6 +13,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import api from "@/lib/api";
+import { StatCard } from "@/components/common/StatCard";
 
 export const Route = createFileRoute("/admin/users")({
   component: AdminUsers,
@@ -86,22 +87,22 @@ function AdminUsers() {
       subtitle="Every customer, tailor, and admin registered on Tailor Arena."
     >
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Stat
+        <StatCard
           label="Total users"
           value={String(totalCount)}
           tint="bg-gradient-navy text-cream"
         />
-        <Stat
+        <StatCard
           label="Tailors"
           value={String(tailorCount)}
           tint="bg-gradient-gold text-navy-deep"
         />
-        <Stat
+        <StatCard
           label="Customers"
           value={String(customerCount)}
           tint="bg-gradient-cream text-navy"
         />
-        <Stat
+        <StatCard
           label="Admins"
           value={String(adminCount)}
           tint="bg-champagne text-navy"
@@ -257,24 +258,5 @@ function AdminUsers() {
         )}
       </Card>
     </PageShell>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  tint,
-}: {
-  label: string;
-  value: string;
-  tint: string;
-}) {
-  return (
-    <Card className={`p-5 border-0 shadow-luxe ${tint}`}>
-      <p className="text-[10px] uppercase tracking-[0.22em] opacity-75">
-        {label}
-      </p>
-      <p className="font-display text-3xl mt-2">{value}</p>
-    </Card>
   );
 }

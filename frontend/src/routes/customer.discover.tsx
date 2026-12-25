@@ -261,6 +261,8 @@ function DiscoverPage() {
                       <img
                         src={photoUrl}
                         alt={t.shopName || t.user?.name || "Tailor"}
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
                       />
                     ) : (

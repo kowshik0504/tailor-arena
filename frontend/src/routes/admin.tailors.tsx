@@ -17,6 +17,7 @@ import {
   Home,
 } from "lucide-react";
 import api from "@/lib/api";
+import { StatCard } from "@/components/common/StatCard";
 
 export const Route = createFileRoute("/admin/tailors")({
   component: AdminTailors,
@@ -83,22 +84,22 @@ function AdminTailors() {
       subtitle="Onboarded ateliers, performance ratings, and verification status across every region."
     >
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Stat
+        <StatCard
           label="Total ateliers"
           value={String(tailors.length)}
           tint="bg-gradient-navy text-cream"
         />
-        <Stat
+        <StatCard
           label="Approved"
           value={String(approvedCount)}
           tint="bg-gradient-gold text-navy-deep"
         />
-        <Stat
+        <StatCard
           label="Pending review"
           value={String(pendingCount)}
           tint="bg-gradient-cream text-navy"
         />
-        <Stat
+        <StatCard
           label="Aadhaar verified"
           value={String(verifiedAadharCount)}
           tint="bg-champagne text-navy"
@@ -318,24 +319,5 @@ function AdminTailors() {
         )}
       </Card>
     </PageShell>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  tint,
-}: {
-  label: string;
-  value: string;
-  tint: string;
-}) {
-  return (
-    <Card className={`p-5 border-0 shadow-luxe ${tint}`}>
-      <p className="text-[10px] uppercase tracking-[0.22em] opacity-75">
-        {label}
-      </p>
-      <p className="font-display text-3xl mt-2">{value}</p>
-    </Card>
   );
 }

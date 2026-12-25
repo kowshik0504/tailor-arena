@@ -3,8 +3,8 @@ import {
   LayoutDashboard, Users, Ruler, Scissors, Sparkles,
   CalendarDays, Bell, BarChart3, Settings, LogOut,
   Compass, Heart, ShoppingBag, CircleUser, ShieldCheck, IndianRupee,
-  FileCheck, UserCog, Crown, Zap, ClipboardList, RefreshCw, CreditCard,
-  MessageCircle, Image as ImageIcon, History, HandCoins,
+  FileCheck, UserCog, Crown, Zap, RefreshCw, CreditCard,
+  MessageCircle, Image as ImageIcon, History,
 } from "lucide-react";
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent,

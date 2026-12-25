@@ -1,7 +1,6 @@
 const TailorProfile = require("../models/TailorProfile");
 const User = require("../models/User");
 const Booking = require("../models/Booking");
-const AdminAlert = require("../models/AdminAlert");
 
 exports.getDashboardStats = async (req, res) => {
   try {
