@@ -24,5 +24,11 @@ description: >-
   - Required env vars on Vercel: `VITE_API_URL` (Render backend origin, no trailing slash), `VITE_GCP_API_KEY` (optional for AI chat).
 - Post-deploy: update `FRONTEND_URL` (and `CORS_ALLOWED_ORIGINS` if preview/custom domains are needed) on Render to the live Vercel production URL so CORS, email links, and payment callbacks work.
 
-## 3. Rollback & Crash Prevention
+## 3. Branch & Push Policy
+- **Always push to `origin/dev` first — only when the user explicitly asks to push.**
+- Never push directly to `main` unless the user explicitly asks to promote `dev` → `main`.
+- Keep the public repository `README.md` attractive and accurate.
+
+## 4. Rollback & Crash Prevention
+- Verify MongoDB Atlas cluster is **active (not paused/deleted)** — `querySrv ENOTFOUND` against `8.8.8.8` will crash Render startup cleanly (`process.exit(1)`).
 - Always verify `node --check` on backend files, `cd backend && npm test`, `cd frontend && npm run test:unit`, `npx tsc --noEmit` (0 errors), `npm run build` (0 errors), and Playwright E2E (`npm run test:e2e`) pass before pushing.

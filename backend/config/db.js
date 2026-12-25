@@ -43,6 +43,9 @@ const connectDB = async () => {
     console.log(`MongoDB Connected: ${conn.connection.host}`);
   } catch (error) {
     console.error(`MongoDB Connection Error: ${error.message}`);
+    if (error.message && /ENOTFOUND|ECONNREFUSED/.test(error.message)) {
+      console.error('Hint: Verify your MongoDB Atlas cluster is resumed/active (not paused or deleted) and MONGO_URI matches the current cluster hostname.');
+    }
     process.exit(1);
   }
 };
