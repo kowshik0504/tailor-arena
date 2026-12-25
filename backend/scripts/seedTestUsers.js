@@ -4,20 +4,25 @@ const connectDB = require('../config/db');
 const User = require('../models/User');
 const TailorProfile = require('../models/TailorProfile');
 
-const seedTestUsers = async () => {
+const seedTestUsers = async ({ manageConnection = false } = {}) => {
   const tailorEmail = (process.env.TEST_TAILOR_EMAIL || '').trim().toLowerCase();
   const tailorPassword = process.env.TEST_TAILOR_PASSWORD || '';
   const customerEmail = (process.env.TEST_CUSTOMER_EMAIL || '').trim().toLowerCase();
   const customerPassword = process.env.TEST_CUSTOMER_PASSWORD || '';
 
   if (!tailorEmail || !tailorPassword || !customerEmail || !customerPassword) {
-    console.error(
-      'Missing TEST_TAILOR_EMAIL, TEST_TAILOR_PASSWORD, TEST_CUSTOMER_EMAIL, or TEST_CUSTOMER_PASSWORD in backend/.env'
-    );
-    process.exit(1);
+    if (manageConnection) {
+      console.error(
+        'Missing TEST_TAILOR_EMAIL, TEST_TAILOR_PASSWORD, TEST_CUSTOMER_EMAIL, or TEST_CUSTOMER_PASSWORD in backend/.env'
+      );
+      process.exit(1);
+    }
+    return;
   }
 
-  await connectDB();
+  if (manageConnection) {
+    await connectDB();
+  }
 
   let tailorUser = await User.findOne({ email: tailorEmail });
   if (!tailorUser) {
@@ -99,12 +104,18 @@ const seedTestUsers = async () => {
     console.log(`Updated customer test account: ${customerEmail}`);
   }
 
-  await mongoose.connection.close();
+  if (manageConnection) {
+    await mongoose.connection.close();
+  }
   console.log('Test account seeding complete.');
 };
 
-seedTestUsers().catch(async (err) => {
-  console.error('Seed failed:', err);
-  await mongoose.connection.close().catch(() => {});
-  process.exit(1);
-});
+module.exports = { seedTestUsers };
+
+if (require.main === module) {
+  seedTestUsers({ manageConnection: true }).catch(async (err) => {
+    console.error('Seed failed:', err);
+    await mongoose.connection.close().catch(() => {});
+    process.exit(1);
+  });
+}

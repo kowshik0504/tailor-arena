@@ -12,6 +12,7 @@ const paymentRoutes = require('./routes/paymentRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const chatRoutes = require('./routes/chatRoutes');
 const User = require('./models/User');
+const { seedTestUsers } = require('./scripts/seedTestUsers');
 
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -116,6 +117,11 @@ let server;
 const startServer = async () => {
   await connectDB();
   await seedAdmin();
+  try {
+    await seedTestUsers({ manageConnection: false });
+  } catch (err) {
+    console.error('Failed to seed test users:', err.message);
+  }
   server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on port ${PORT}`);
   });
